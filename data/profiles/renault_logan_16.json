@@ -1,0 +1,75 @@
+{
+  "id": "renault_logan_16",
+  "format": "ECU_EMULATOR_PROFILE_V2",
+  "meta": {
+    "makeCode": 6,
+    "make": "Renault",
+    "model": "Logan",
+    "author": "Official",
+    "desc": "1.6 K7M • Пропуски 1-го цилиндра"
+  },
+  "vin": "X7LLSRB2H54321987",
+  "ecuName": "EMS3132",
+  "service01": {
+    "0x04": {
+      "value": 31.0,
+      "mode": "STATIC"
+    },
+    "0x05": {
+      "value": 93.0,
+      "mode": "STATIC"
+    },
+    "0x06": {
+      "value": 11.5,
+      "mode": "STATIC"
+    },
+    "0x07": {
+      "value": 4.2,
+      "mode": "STATIC"
+    },
+    "0x0A": {
+      "value": 345.0,
+      "mode": "STATIC"
+    },
+    "0x0B": {
+      "value": 41.0,
+      "mode": "STATIC"
+    },
+    "0x0C": {
+      "value": 740.0,
+      "mode": "WAVE",
+      "min": 660.0,
+      "max": 810.0,
+      "periodMs": 1200
+    },
+    "0x0D": {
+      "value": 0.0,
+      "mode": "STATIC"
+    },
+    "0x0E": {
+      "value": 6.0,
+      "mode": "STATIC"
+    },
+    "0x0F": {
+      "value": 31.0,
+      "mode": "STATIC"
+    },
+    "0x10": {
+      "value": 2.4,
+      "mode": "STATIC"
+    },
+    "0x11": {
+      "value": 13.5,
+      "mode": "STATIC"
+    }
+  },
+  "dtc": {
+    "stored": [
+      "P0301"
+    ],
+    "pending": [
+      "P0301"
+    ],
+    "permanent": []
+  }
+}

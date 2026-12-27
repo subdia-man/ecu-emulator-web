@@ -1,0 +1,74 @@
+{
+  "id": "ford_focus_20",
+  "format": "ECU_EMULATOR_PROFILE_V2",
+  "meta": {
+    "makeCode": 2,
+    "make": "Ford",
+    "model": "Focus",
+    "author": "Official",
+    "desc": "2.0 Duratec HE • Исправный ХХ"
+  },
+  "vin": "WF0PXXGCHPF012345",
+  "ecuName": "ECM-Focus20",
+  "service01": {
+    "0x04": {
+      "value": 23.5,
+      "mode": "STATIC"
+    },
+    "0x05": {
+      "value": 90.0,
+      "mode": "STATIC"
+    },
+    "0x06": {
+      "value": 0.8,
+      "mode": "WAVE",
+      "min": -2.0,
+      "max": 2.5,
+      "periodMs": 4000
+    },
+    "0x07": {
+      "value": 1.2,
+      "mode": "STATIC"
+    },
+    "0x0A": {
+      "value": 360.0,
+      "mode": "STATIC"
+    },
+    "0x0B": {
+      "value": 33.0,
+      "mode": "STATIC"
+    },
+    "0x0C": {
+      "value": 820.0,
+      "mode": "WAVE",
+      "min": 790.0,
+      "max": 850.0,
+      "periodMs": 3000
+    },
+    "0x0D": {
+      "value": 0.0,
+      "mode": "STATIC"
+    },
+    "0x0E": {
+      "value": 8.5,
+      "mode": "STATIC"
+    },
+    "0x0F": {
+      "value": 28.0,
+      "mode": "STATIC"
+    },
+    "0x10": {
+      "value": 2.65,
+      "mode": "STATIC"
+    },
+    "0x11": {
+      "value": 12.2,
+      "mode": "STATIC"
+    }
+  },
+  "dtc": {
+    "stored": [],
+    "pending": [],
+    "permanent": []
+  }
+}

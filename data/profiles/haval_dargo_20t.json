@@ -1,0 +1,68 @@
+{
+  "id": "haval_dargo_20t",
+  "format": "ECU_EMULATOR_PROFILE_V2",
+  "meta": {
+    "makeCode": 11,
+    "make": "Haval",
+    "model": "Dargo",
+    "author": "Official",
+    "desc": "2.0T GW4N20 • Нормальная работа"
+  },
+  "vin": "LGWFF6A58NH654321",
+  "ecuName": "ECM-GW4N20",
+  "service01": {
+    "0x04": {
+      "value": 21.0,
+      "mode": "STATIC"
+    },
+    "0x05": {
+      "value": 89.0,
+      "mode": "STATIC"
+    },
+    "0x06": {
+      "value": 0.0,
+      "mode": "STATIC"
+    },
+    "0x07": {
+      "value": -0.8,
+      "mode": "STATIC"
+    },
+    "0x0A": {
+      "value": 380.0,
+      "mode": "STATIC"
+    },
+    "0x0B": {
+      "value": 31.0,
+      "mode": "STATIC"
+    },
+    "0x0C": {
+      "value": 780.0,
+      "mode": "STATIC"
+    },
+    "0x0D": {
+      "value": 0.0,
+      "mode": "STATIC"
+    },
+    "0x0E": {
+      "value": 7.5,
+      "mode": "STATIC"
+    },
+    "0x0F": {
+      "value": 26.0,
+      "mode": "STATIC"
+    },
+    "0x10": {
+      "value": 2.95,
+      "mode": "STATIC"
+    },
+    "0x11": {
+      "value": 11.8,
+      "mode": "STATIC"
+    }
+  },
+  "dtc": {
+    "stored": [],
+    "pending": [],
+    "permanent": []
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "id": "chery_tiggo4_15t",
+  "format": "ECU_EMULATOR_PROFILE_V2",
+  "meta": {
+    "makeCode": 9,
+    "make": "Chery",
+    "model": "Tiggo4",
+    "author": "Official",
+    "desc": "1.5 Turbo • Разгон в движении"
+  },
+  "vin": "LVVDB11B5KD098765",
+  "ecuName": "BOSCH-ME17",
+  "service01": {
+    "0x04": {
+      "value": 58.0,
+      "mode": "SWEEP",
+      "min": 35.0,
+      "max": 78.0,
+      "periodMs": 5000
+    },
+    "0x05": {
+      "value": 94.0,
+      "mode": "STATIC"
+    },
+    "0x06": {
+      "value": -1.5,
+      "mode": "STATIC"
+    },
+    "0x07": {
+      "value": 0.5,
+      "mode": "STATIC"
+    },
+    "0x0A": {
+      "value": 410.0,
+      "mode": "STATIC"
+    },
+    "0x0B": {
+      "value": 125.0,
+      "mode": "SWEEP",
+      "min": 85.0,
+      "max": 165.0,
+      "periodMs": 5000
+    },
+    "0x0C": {
+      "value": 2450.0,
+      "mode": "SWEEP",
+      "min": 1600.0,
+      "max": 3400.0,
+      "periodMs": 5000
+    },
+    "0x0D": {
+      "value": 68.0,
+      "mode": "SWEEP",
+      "min": 40.0,
+      "max": 95.0,
+      "periodMs": 5000
+    },
+    "0x0E": {
+      "value": 19.5,
+      "mode": "STATIC"
+    },
+    "0x0F": {
+      "value": 38.0,
+      "mode": "STATIC"
+    },
+    "0x10": {
+      "value": 18.4,
+      "mode": "SWEEP",
+      "min": 11.0,
+      "max": 28.0,
+      "periodMs": 5000
+    },
+    "0x11": {
+      "value": 34.0,
+      "mode": "SWEEP",
+      "min": 22.0,
+      "max": 48.0,
+      "periodMs": 5000
+    }
+  },
+  "dtc": {
+    "stored": [],
+    "pending": [],
+    "permanent": []
+  }
+}

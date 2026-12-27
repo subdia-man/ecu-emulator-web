@@ -1,0 +1,78 @@
+{
+  "id": "renault_kaptur_16",
+  "format": "ECU_EMULATOR_PROFILE_V2",
+  "meta": {
+    "makeCode": 6,
+    "make": "Renault",
+    "model": "Kaptur",
+    "author": "Official",
+    "desc": "1.6 H4M • Подсос воздуха (STFT +24%)"
+  },
+  "vin": "X7LASRBA658123456",
+  "ecuName": "EMS3125",
+  "service01": {
+    "0x04": {
+      "value": 29.0,
+      "mode": "STATIC"
+    },
+    "0x05": {
+      "value": 92.0,
+      "mode": "STATIC"
+    },
+    "0x06": {
+      "value": 24.5,
+      "mode": "WAVE",
+      "min": 21.0,
+      "max": 27.0,
+      "periodMs": 2500
+    },
+    "0x07": {
+      "value": 14.0,
+      "mode": "STATIC"
+    },
+    "0x0A": {
+      "value": 350.0,
+      "mode": "STATIC"
+    },
+    "0x0B": {
+      "value": 46.0,
+      "mode": "STATIC"
+    },
+    "0x0C": {
+      "value": 940.0,
+      "mode": "SWEEP",
+      "min": 880.0,
+      "max": 1020.0,
+      "periodMs": 2000
+    },
+    "0x0D": {
+      "value": 0.0,
+      "mode": "STATIC"
+    },
+    "0x0E": {
+      "value": 11.0,
+      "mode": "STATIC"
+    },
+    "0x0F": {
+      "value": 34.0,
+      "mode": "STATIC"
+    },
+    "0x10": {
+      "value": 1.85,
+      "mode": "STATIC"
+    },
+    "0x11": {
+      "value": 14.1,
+      "mode": "STATIC"
+    }
+  },
+  "dtc": {
+    "stored": [
+      "P0171"
+    ],
+    "pending": [
+      "P0300"
+    ],
+    "permanent": []
+  }
+}
