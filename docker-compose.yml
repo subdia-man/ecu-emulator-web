@@ -1,0 +1,9 @@
+services:
+  ecu-emulator-web:
+    build: .
+    container_name: ecu-emulator-web
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/profiles:/app/data/profiles
