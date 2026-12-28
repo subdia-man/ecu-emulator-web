@@ -291,7 +291,202 @@ function setLedState(ledId, isOn) {
   el.classList.toggle('active', Boolean(isOn));
 }
 
-// Анимация SWEEP/WAVE и генерация потока кадров в монитор шины
+// Состояние монитора шины ISO-TP
+const busMonitor = {
+  paused: false,
+  filter: 'all' // 'all' | 'manual' | 'dtc'
+};
+
+function appendBusLog(text, type = 'auto') {
+  const logEl = document.getElementById('canBusLog');
+  if (!logEl) return;
+
+  // Проверяем, находится ли пользователь в самом низу лога (с допуском 24px)
+  const isAtBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight <= 24;
+
+  const row = document.createElement('div');
+  row.className = `log-line ${type}`;
+  row.dataset.type = type;
+  row.textContent = text;
+
+  if (busMonitor.filter !== 'all' && busMonitor.filter !== type) {
+    row.style.display = 'none';
+  }
+
+  logEl.appendChild(row);
+
+  // Увеличим буфер до 250 строк, чтобы было удобнее листать историю
+  while (logEl.children.length > 250) {
+    logEl.removeChild(logEl.firstChild);
+  }
+
+  // Прокручиваем вниз только если пользователь не отмотал историю вверх
+  if (isAtBottom) {
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+}
+
+function applyBusFilter() {
+  const logEl = document.getElementById('canBusLog');
+  if (!logEl) return;
+  Array.from(logEl.children).forEach(row => {
+    const show = busMonitor.filter === 'all' || row.dataset.type === busMonitor.filter;
+    row.style.display = show ? '' : 'none';
+  });
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function toHexByte(num) {
+  return Math.max(0, Math.min(255, Math.round(num))).toString(16).toUpperCase().padStart(2, '0');
+}
+
+function encodeDtcBytes(code) {
+  const prefixMap = { P: 0, C: 1, B: 2, U: 3 };
+  const clean = code.trim().toUpperCase();
+  if (!/^[PCBU][0-9A-F]{4}$/.test(clean)) return ['00', '00'];
+  const highNibble = (prefixMap[clean[0]] << 2) | parseInt(clean[1], 16);
+  const b1 = toHexByte((highNibble << 4) | parseInt(clean[2], 16));
+  const b2 = clean.slice(3, 5);
+  return [b1, b2];
+}
+
+function executeBusCommand(rawCmd) {
+  const cmd = rawCmd.trim().toUpperCase();
+  if (!cmd) return;
+
+  const ts = new Date().toISOString().slice(11, 22);
+  pulseLed('led-can', 120);
+
+  // 1. Обработка AT-команд ELM327
+  if (cmd.startsWith('AT')) {
+    let reply = '?';
+    if (cmd === 'ATZ') reply = 'ELM327 v1.5 (ECU-EMULATOR RF-Bridge)';
+    else if (cmd === 'ATI') reply = 'ELM327 v1.5';
+    else if (cmd === 'ATRV') reply = '13.8V';
+    else if (cmd === 'ATDP') reply = 'ISO 15765-4 (CAN 11/500)';
+    else if (cmd.startsWith('ATSP') || cmd.startsWith('ATE') || cmd.startsWith('ATH') || cmd.startsWith('ATL')) reply = 'OK';
+
+    appendBusLog(`[${ts}] ELM > ${cmd}  ->  ${reply}`, 'manual');
+    return;
+  }
+
+  // 2. Разбор HEX-байтов OBD-II
+  const cleanHex = cmd.replace(/[^0-9A-F]/g, '');
+  if (cleanHex.length < 2 || cleanHex.length % 2 !== 0) {
+    appendBusLog(`[${ts}] ERR > "${cmd}" — неверный формат (ожидается HEX или AT)`, 'dtc');
+    return;
+  }
+
+  const bytes = cleanHex.match(/.{2}/g);
+  const service = bytes[0];
+  const pid = bytes[1] || '00';
+  const reqPad = [toHexByte(bytes.length), ...bytes, ...Array(Math.max(0, 7 - bytes.length)).fill('00')].slice(0, 8).join(' ');
+
+  // Service 01: Текущие данные
+  if (service === '01') {
+    let dataBytes = null;
+    if (pid === '00') dataBytes = ['BE', '3F', 'A8', '13'];
+    else if (pid === '04') dataBytes = [toHexByte((simState.pids['0x04'] * 255) / 100)];
+    else if (pid === '05') dataBytes = [toHexByte(simState.pids['0x05'] + 40)];
+    else if (pid === '06') dataBytes = [toHexByte((simState.pids['0x06'] + 100) * 1.28)];
+    else if (pid === '0A') dataBytes = [toHexByte(simState.pids['0x0A'] / 3)];
+    else if (pid === '0B') dataBytes = [toHexByte(simState.pids['0x0B'])];
+    else if (pid === '0C') {
+      const rpmRaw = Math.round(simState.pids['0x0C'] * 4);
+      dataBytes = [toHexByte((rpmRaw >> 8) & 0xFF), toHexByte(rpmRaw & 0xFF)];
+    } else if (pid === '0D') dataBytes = [toHexByte(simState.pids['0x0D'])];
+    else if (pid === '11') dataBytes = [toHexByte((simState.pids['0x11'] * 255) / 100)];
+
+    if (dataBytes) {
+      const len = toHexByte(2 + dataBytes.length);
+      const respPad = [len, '41', pid, ...dataBytes, ...Array(Math.max(0, 5 - dataBytes.length)).fill('00')].slice(0, 8).join(' ');
+      appendBusLog(`[${ts}] 7DF: ${reqPad}  ->  7E8: ${respPad}`, 'manual');
+    } else {
+      appendBusLog(`[${ts}] 7DF: ${reqPad}  ->  7E8: 03 7F 01 12 00 00 00 00 (NRC: SubFunctionNotSupported)`, 'dtc');
+    }
+    return;
+  }
+
+  // Service 03: Чтение сохранённых DTC
+  if (service === '03') {
+    const count = simState.dtcs.length;
+    if (count === 0) {
+      appendBusLog(`[${ts}] 7DF: ${reqPad}  ->  7E8: 02 43 00 00 00 00 00 00 (Ошибок нет)`, 'manual');
+    } else {
+      const dtcHex = simState.dtcs.slice(0, 2).flatMap(encodeDtcBytes);
+      const len = toHexByte(2 + dtcHex.length);
+      const respPad = [len, '43', toHexByte(count), ...dtcHex, ...Array(Math.max(0, 5 - dtcHex.length)).fill('00')].slice(0, 8).join(' ');
+      appendBusLog(`[${ts}] 7DF: ${reqPad}  ->  7E8: ${respPad} [${simState.dtcs.join(', ')}]`, 'dtc');
+    }
+    return;
+  }
+
+  // Service 04: Сброс DTC
+  if (service === '04') {
+    simState.dtcs = [];
+    evaluateTinyMl();
+    renderTftScreen();
+    appendBusLog(`[${ts}] 7DF: ${reqPad}  ->  7E8: 01 44 00 00 00 00 00 00 (DTC очищены)`, 'manual');
+    return;
+  }
+
+  // Service 09 PID 02: Многокадровый VIN (ISO-TP FF + CF)
+  if (service === '09' && pid === '02') {
+    const vin = (simState.rawProfile?.vin || 'XTA21900001234567').padEnd(17, '0').slice(0, 17);
+    const vBytes = Array.from(vin).map(c => toHexByte(c.charCodeAt(0)));
+    appendBusLog(
+      `[${ts}] 7DF: ${reqPad}  ->  7E8 [FF]: 10 14 49 02 01 ${vBytes.slice(0, 3).join(' ')} (VIN: ${vin})\n` +
+      `             7E0 [FC]: 30 00 00 00 00 00 00 00\n` +
+      `             7E8 [CF]: 21 ${vBytes.slice(3, 10).join(' ')}\n` +
+      `             7E8 [CF]: 22 ${vBytes.slice(10, 17).join(' ')}`,
+      'manual'
+    );
+    return;
+  }
+
+  // Неподдерживаемый сервис
+  appendBusLog(`[${ts}] 7DF: ${reqPad}  ->  7E8: 03 7F ${service} 11 00 00 00 00 (NRC: ServiceNotSupported)`, 'dtc');
+}
+
+// Инициализация кнопок управления монитором
+document.getElementById('btnBusPause')?.addEventListener('click', (e) => {
+  busMonitor.paused = !busMonitor.paused;
+  e.target.textContent = busMonitor.paused ? '▶ Старт' : '⏸ Пауза';
+  e.target.classList.toggle('btn-warn', busMonitor.paused);
+});
+
+document.getElementById('btnBusClear')?.addEventListener('click', () => {
+  const logEl = document.getElementById('canBusLog');
+  if (logEl) logEl.innerHTML = '';
+});
+
+document.getElementById('busFilter')?.addEventListener('change', (e) => {
+  busMonitor.filter = e.target.value;
+  applyBusFilter();
+});
+
+document.getElementById('btnBusSend')?.addEventListener('click', () => {
+  const input = document.getElementById('busCmdInput');
+  if (!input) return;
+  executeBusCommand(input.value);
+  input.value = '';
+});
+
+document.getElementById('busCmdInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    document.getElementById('btnBusSend')?.click();
+  }
+});
+
+document.querySelectorAll('.preset-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const cmd = chip.dataset.cmd;
+    if (cmd) executeBusCommand(cmd);
+  });
+});
+
+// Анимация SWEEP/WAVE и генерация фонового потока кадров в монитор шины
 setInterval(() => {
   const now = performance.now();
   if (simState.dynamicRunning && simState.dynamicRules) {
@@ -311,22 +506,17 @@ setInterval(() => {
     if (changed && simState.screenMode === 'DETAILS') renderTftScreen();
   }
 
-  // Вывод живых кадров CAN ISO-TP
-  const logEl = document.getElementById('canBusLog');
-  if (logEl) {
+  // Вывод живых кадров CAN ISO-TP (если монитор не на паузе)
+  if (!busMonitor.paused) {
     const rpmRaw = Math.round(simState.pids['0x0C'] * 4);
-    const rpmH = ((rpmRaw >> 8) & 0xFF).toString(16).toUpperCase().padStart(2, '0');
-    const rpmL = (rpmRaw & 0xFF).toString(16).toUpperCase().padStart(2, '0');
-    const ectHex = Math.round(simState.pids['0x05'] + 40).toString(16).toUpperCase().padStart(2, '0');
-    const spdHex = Math.round(simState.pids['0x0D']).toString(16).toUpperCase().padStart(2, '0');
+    const rpmH = toHexByte((rpmRaw >> 8) & 0xFF);
+    const rpmL = toHexByte(rpmRaw & 0xFF);
+    const ectHex = toHexByte(simState.pids['0x05'] + 40);
+    const spdHex = toHexByte(simState.pids['0x0D']);
 
     const ts = new Date().toISOString().slice(11, 22);
     const line = `[${ts}] 7DF: 02 01 0C 00 00 00 00 00  ->  7E8: 04 41 0C ${rpmH} ${rpmL} | ECT:${ectHex} SPD:${spdHex}`;
-    logEl.textContent += (logEl.textContent ? '\n' : '') + line;
-    if (logEl.textContent.length > 2500) {
-      logEl.textContent = logEl.textContent.slice(-1800);
-    }
+    appendBusLog(line, 'auto');
     pulseLed('led-can', 80);
-    logEl.scrollTop = logEl.scrollHeight;
   }
 }, 350);

@@ -25,9 +25,7 @@
       <div class="sim-intro">
         <div>
           <h1>Интерактивный цифровой двойник ECU Emulator HW</h1>
-          <p class="muted">
-            Нажимайте клавиши на клавиатуре корпуса (<strong>2/8</strong> — навигация, <strong>5 / A</strong> — выбор, <strong>B</strong> — назад, <strong>C</strong> — вброс DTC, <strong>D</strong> — динамика), меняйте параметры и скачивайте готовый профиль <code>V2.json</code> для загрузки в реальный прибор.
-          </p>
+          
         </div>
         <div class="sim-actions">
           <button id="btnSimScenario" class="btn-warn">⚡ Квест: Сымитировать поломку</button>
@@ -41,7 +39,7 @@
           <div class="device-wrapper" id="deviceWrapper">
             <img src="assets/device.png" alt="ECU Emulator Hardware" class="device-photo" />
 
-            <!-- ЖИВОЙ ДИСПЛЕЙ STM32 ST7789 (320x240) В РАМКЕ STEAMPUNK -->
+            <!-- ДИСПЛЕЙ STM32 ST7789 (320x240) В РАМКЕ STEAMPUNK -->
             <div class="tft-screen" id="tftScreen">
               <span class="sp-bolt tl"></span>
               <span class="sp-bolt tr"></span>
@@ -62,7 +60,7 @@
               </div>
             </div>
 
-            <!-- ЖИВОЙ OLED-ЭКРАН HELTEC RF-BRIDGE -->
+            <!-- OLED-ЭКРАН HELTEC RF-BRIDGE -->
             <div class="oled-screen" id="oledScreen">
               <span class="sp-bolt tl"></span>
               <span class="sp-bolt tr"></span>
@@ -134,7 +132,7 @@
           </div>
         </div>
 
-        <!-- ПРАВАЯ КОЛОНКА: ПАНЕЛЬ ПАРАМЕТРОВ, ЖИВАЯ ШИНА CAN/ELM327 И AI-ВЕРДИКТ -->
+        <!-- ПРАВАЯ КОЛОНКА: ПАНЕЛЬ ПАРАМЕТРОВ, ШИНА CAN/ELM327 И AI-ВЕРДИКТ -->
         <div class="telemetry-panel">
           <div class="card">
             <div class="card-head">
@@ -154,14 +152,47 @@
           </div>
 
           <div class="card">
-            <div class="card-head">
-              <span>📡 Живой монитор шины ISO-TP (CAN 500 кбит/с & ELM327)</span>
-              <span class="muted">0x7DF → 0x7E8</span>
+            <div class="card-head" style="flex-wrap: wrap; gap: 8px;">
+              <span>📡 Монитор шины ISO-TP (CAN 500 кбит/с &amp; ELM327)</span>
+              <div class="bus-controls">
+                <select id="busFilter" class="bus-select" title="Фильтр кадров">
+                  <option value="all">Все кадры</option>
+                  <option value="manual">Только ручные</option>
+                  <option value="dtc">DTC / Ошибки</option>
+                </select>
+                <button type="button" id="btnBusPause" class="btn-mini">⏸ Пауза</button>
+                <button type="button" id="btnBusClear" class="btn-mini">🗑 Очистить</button>
+                <span class="pill">0x7DF → 0x7E8</span>
+              </div>
             </div>
-            <pre id="canBusLog" class="bus-log"></pre>
+
+          <div id="canBusLog" class="bus-log"></div>
+
+          <div class="bus-presets">
+            <span class="muted" style="font-size: 11px;">Быстрые команды:</span>
+            <button type="button" class="preset-chip" data-cmd="01 0C">01 0C (RPM)</button>
+            <button type="button" class="preset-chip" data-cmd="01 05">01 05 (ECT)</button>
+            <button type="button" class="preset-chip" data-cmd="03">03 (Чтение DTC)</button>
+            <button type="button" class="preset-chip" data-cmd="04">04 (Сброс DTC)</button>
+            <button type="button" class="preset-chip" data-cmd="09 02">09 02 (VIN)</button>
+            <button type="button" class="preset-chip" data-cmd="ATZ">ATZ</button>
+            <button type="button" class="preset-chip" data-cmd="ATRV">ATRV</button>
+          </div>
+
+          <div class="bus-input-row">
+            <input
+              type="text"
+              id="busCmdInput"
+              class="bus-input"
+              placeholder="Введите OBD-II HEX (напр. 01 0D, 03, 09 02) или AT-команду (ATZ, ATRV)..."
+              autocomplete="off"
+            />
+            <button type="button" id="btnBusSend" class="btn-primary btn-mini">Отправить ↵</button>
+          </div>
+          </div>
+
           </div>
         </div>
-      </div>
     </section>
 
     <!-- ВКЛАДКА 2: ОБЛАЧНАЯ БИБЛИОТЕКА ПРОФИЛЕЙ -->
