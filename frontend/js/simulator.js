@@ -198,6 +198,7 @@ async function handleHardwareKey(key) {
     evaluateTinyMl();
   } else if (key === '#') { // Имитация подключения CarScanner по BLE
     simState.bleConnected = !simState.bleConnected;
+    setLedState('led-bt', simState.bleConnected);
   } else if (key === 'D') { // Пауза / старт динамики
     simState.dynamicRunning = !simState.dynamicRunning;
   }
@@ -272,6 +273,24 @@ document.getElementById('btnExportSimJson').addEventListener('click', () => {
   a.click();
 });
 
+// Короткая вспышка светодиода (имитация TX/RX импульса)
+function pulseLed(ledId, duration = 75) {
+  const el = document.getElementById(ledId);
+  if (!el) return;
+  el.classList.add('active');
+  clearTimeout(el._ledTimer);
+  el._ledTimer = setTimeout(() => {
+    el.classList.remove('active');
+  }, duration);
+}
+
+// Переключение постоянного состояния светодиода (вкл/выкл)
+function setLedState(ledId, isOn) {
+  const el = document.getElementById(ledId);
+  if (!el) return;
+  el.classList.toggle('active', Boolean(isOn));
+}
+
 // Анимация SWEEP/WAVE и генерация потока кадров в монитор шины
 setInterval(() => {
   const now = performance.now();
@@ -307,6 +326,7 @@ setInterval(() => {
     if (logEl.textContent.length > 2500) {
       logEl.textContent = logEl.textContent.slice(-1800);
     }
+    pulseLed('led-can', 80);
     logEl.scrollTop = logEl.scrollHeight;
   }
 }, 350);

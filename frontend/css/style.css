@@ -344,6 +344,88 @@ button, .upload-label {
 }
 .oled-line.title { color: #7dd3fc; font-weight: 700; }
 
+/* ПЛАНКА СВЕТОДИОДОВ НА КОРПУСЕ (справа от OLED, под клавиатурой) */
+.hw-leds-bar {
+  position: absolute;
+  left: 56.5%;
+  top: 64.8%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+  background: rgba(15, 12, 9, 0.78);
+  border: 1.5px solid #5c4024;
+  outline: 1px solid #140f0a;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.9),
+    0 3px 8px rgba(0, 0, 0, 0.75);
+  z-index: 3;
+}
+
+.led-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Сама линза светодиода в латунной оправе */
+.hw-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #1e242b;
+  border: 1.5px solid #8c6239; /* латунный ободок */
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.15),
+    0 0 0 1px #140f0a;
+  transition: background-color 0.08s ease, box-shadow 0.08s ease;
+}
+
+.led-label {
+  font-family: 'Consolas', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #cbb595;
+  text-shadow: 0 1px 2px #000;
+  user-select: none;
+}
+
+/* СОСТОЯНИЯ СВЕЧЕНИЯ (ACTIVE) */
+.hw-led.led-green.active {
+  background: #22c55e;
+  box-shadow:
+    inset 0 1px 2px #bbf7d0,
+    0 0 6px #22c55e,
+    0 0 14px rgba(34, 197, 94, 0.85);
+}
+
+.hw-led.led-amber.active {
+  background: #f59e0b;
+  box-shadow:
+    inset 0 1px 2px #fef08a,
+    0 0 6px #f59e0b,
+    0 0 14px rgba(245, 158, 11, 0.9);
+}
+
+.hw-led.led-cyan.active {
+  background: #38bdf8;
+  box-shadow:
+    inset 0 1px 2px #e0f2fe,
+    0 0 6px #38bdf8,
+    0 0 14px rgba(56, 189, 248, 0.85);
+}
+
+.hw-led.led-blue.active {
+  background: #3b82f6;
+  box-shadow:
+    inset 0 1px 2px #dbeafe,
+    0 0 6px #3b82f6,
+    0 0 14px rgba(59, 130, 246, 0.85);
+}
+
 /* КЛИКАБЕЛЬНАЯ МАТРИЦА 4x4 */
 .keypad-grid {
   position: absolute;

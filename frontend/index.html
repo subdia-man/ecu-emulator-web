@@ -68,11 +68,31 @@
               <span class="sp-bolt tr"></span>
               <span class="sp-bolt bl"></span>
               <span class="sp-bolt br"></span>
-              
+
               <div class="oled-line title">ECU RF-Bridge + AI</div>
               <div class="oled-line">IP: 192.168.1.106</div>
               <div class="oled-line" id="oledClients">STU:Y ELM:- BLE:-</div>
               <div class="oled-line" id="oledLora">LoRa:OK #0 NONE</div>
+            </div>
+
+            <!-- БЛОК ВИРТУАЛЬНЫХ СВЕТОДИОДОВ НА КОРПУСЕ ПУЛЬТА -->
+            <div class="hw-leds-bar" title="Аппаратная индикация состояния комплекса">
+              <div class="led-unit">
+                <span id="led-pwr" class="hw-led led-green active"></span>
+                <span class="led-label">PWR</span>
+              </div>
+              <div class="led-unit">
+                <span id="led-can" class="hw-led led-amber"></span>
+                <span class="led-label">CAN TX/RX</span>
+              </div>
+              <div class="led-unit">
+                <span id="led-lora" class="hw-led led-cyan active"></span>
+                <span class="led-label">LoRa</span>
+              </div>
+              <div class="led-unit">
+                <span id="led-bt" class="hw-led led-blue"></span>
+                <span class="led-label">ELM BT</span>
+              </div>
             </div>
 
             <!-- КЛИКАБЕЛЬНАЯ МАТРИЦА 4x4 НА ФОТО -->
