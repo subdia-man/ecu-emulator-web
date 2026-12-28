@@ -9,7 +9,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 async function refreshProfilesCatalog() {
-  const res = await fetch('/api/profiles');
+  const res = await fetch('api/profiles');
   if (!res.ok) return;
   const list = await res.json();
 
@@ -18,7 +18,7 @@ async function refreshProfilesCatalog() {
 
   // Автозагрузка первого слота в симулятор при старте
   if (list.length > 0 && !simState.rawProfile) {
-    const first = await fetch(`/api/profiles/${list[0].id}`);
+    const first = await fetch(`api/profiles/${list[0].id}`);
     if (first.ok) loadProfileIntoSimulator(await first.json());
   }
 
@@ -40,7 +40,7 @@ async function refreshProfilesCatalog() {
     `;
 
     card.querySelector('[data-run]').addEventListener('click', async () => {
-      const pRes = await fetch(`/api/profiles/${item.id}`);
+      const pRes = await fetch(`api/profiles/${item.id}`);
       if (pRes.ok) {
         simState.activeSlotIdx = idx;
         simState.cursorIdx = idx;
@@ -50,7 +50,7 @@ async function refreshProfilesCatalog() {
     });
 
     card.querySelector('[data-dl]').addEventListener('click', () => {
-      window.location.href = `/api/profiles/${item.id}`;
+      window.location.href = `api/profiles/${item.id}`;
     });
 
     grid.appendChild(card);
@@ -63,7 +63,7 @@ document.getElementById('uploadProfileInput').addEventListener('change', async (
   const form = new FormData();
   form.append('file', file);
 
-  const res = await fetch('/api/profiles/upload', { method: 'POST', body: form });
+  const res = await fetch('api/profiles/upload', { method: 'POST', body: form });
   if (res.ok) {
     await refreshProfilesCatalog();
   } else {

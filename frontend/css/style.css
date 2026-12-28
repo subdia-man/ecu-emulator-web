@@ -137,16 +137,19 @@ button, .upload-label {
 /* ЭКРАН ST7789 В ДЕКОРАТИВНОЙ РАМКЕ STEAMPUNK */
 .tft-screen {
   position: absolute;
-  left: 8.6%;
-  top: 17.8%;
-  width: 39.6%;
-  height: 41.6%;
+  /* Сдвигаем левый и верхний край наружу (было 8.6% и 17.8%) */
+  left: 5.8%;
+  top: 16.0%;
+  /* Увеличиваем общую ширину и высоту (было 39.6% и 41.6%) */
+  width: 45.2%;
+  height: 45.2%;
+  
   background: #0b1324;
   border-radius: 7px;
-  /* Многослойная бронзово-стальная рамка (безель), перекрывающая неровности выреза */
-  border: 6px solid #2b2118;
+  /* Делаем саму бронзовую рамку чуть массивнее (было 6px) */
+  border: 9px solid #2b2118;
   outline: 2px solid #8c6239;
-  outline-offset: -4px;
+  outline-offset: -5px;
   box-shadow:
     inset 0 0 14px rgba(0, 0, 0, 0.95),
     inset 0 0 0 2px #5c4024,
@@ -155,7 +158,10 @@ button, .upload-label {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 2.2% 2.4%;
+  
+  /* Компенсируем расширение рамки, чтобы строки меню остались в центре */
+  padding: 4.5% 6.5%;
+  
   font-family: 'Consolas', 'Courier New', monospace;
   color: #f8fafc;
   overflow: visible;
@@ -310,9 +316,34 @@ button, .upload-label {
   grid-template-rows: repeat(4, 1fr);
   gap: 6.5% 5.5%;
   padding: 0;
+  z-index: 2;
 }
 
+/* Накладная бронзовая рамка (безель), закрывающая вырез и чёрные болты */
+.keypad-grid::before {
+  content: '';
+  position: absolute;
+  /* Выносим рамку за пределы сетки кнопок: сверху/снизу на 10%, слева/справа на 9% */
+  inset: -10% -9%;
+  border-radius: 7px;
+  background: transparent;
+  /* Тот же стиль рамки, что и у .tft-screen */
+  border: 9px solid #2b2118;
+  outline: 2px solid #8c6239;
+  outline-offset: -5px;
+  box-shadow:
+    inset 0 0 10px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 2px #5c4024,
+    0 6px 18px rgba(0, 0, 0, 0.85),
+    0 0 0 1px #140f0a;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Поднимаем кликабельные кнопки над слоем рамки */
 .hw-key {
+  position: relative;
+  z-index: 2;
   background: rgba(59, 130, 246, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
@@ -322,6 +353,13 @@ button, .upload-label {
   cursor: pointer;
   transition: 0.1s;
 }
+
+/* Смещаем латунные болты на углы расширенного безеля клавиатуры */
+.keypad-grid .sp-bolt.tl { top: calc(-10% + 2px); left: calc(-9% + 2px); }
+.keypad-grid .sp-bolt.tr { top: calc(-10% + 2px); right: calc(-9% + 2px); }
+.keypad-grid .sp-bolt.bl { bottom: calc(-10% + 2px); left: calc(-9% + 2px); }
+.keypad-grid .sp-bolt.br { bottom: calc(-10% + 2px); right: calc(-9% + 2px); }
+
 .hw-key:hover {
   background: rgba(59, 130, 246, 0.22);
   border-color: rgba(96, 165, 250, 0.85);
