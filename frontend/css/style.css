@@ -694,6 +694,62 @@ button, .upload-label {
   box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
+/* ИНДИКАЦИЯ WEB SERIAL API */
+.btn-serial {
+  border-color: #3b82f6;
+  color: #93c5fd;
+  transition: all 0.2s ease;
+}
+.btn-serial:hover {
+  background: rgba(59, 130, 246, 0.15);
+  color: #fff;
+}
+.btn-serial.connected {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.bus-log .log-line.hw-rx {
+  color: #38bdf8; /* Входящие данные от STM32/ESP32 */
+}
+.bus-log .log-line.hw-tx {
+  color: #fbbf24; /* Исходящие команды в COM-порт */
+}
+
+/* УДАЛЁННЫЙ СТЕНД (MQTT OVER WEBSOCKETS) */
+.btn-remote {
+  border-color: #8b5cf6;
+  color: #c4b5fd;
+  transition: all 0.2s ease;
+}
+.btn-remote:hover {
+  background: rgba(139, 92, 246, 0.15);
+  color: #fff;
+}
+.btn-remote.connected {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: #a78bfa;
+  color: #ede9fe;
+}
+
+.host-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.bus-log .log-line.net-rx {
+  color: #c084fc; /* Ответ удалённого стенда */
+}
+
 /* БИБЛИОТЕКА ПРОФИЛЕЙ */
 .profiles-header {
   display: flex;

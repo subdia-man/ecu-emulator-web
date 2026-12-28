@@ -354,6 +354,19 @@ function executeBusCommand(rawCmd) {
   const cmd = rawCmd.trim().toUpperCase();
   if (!cmd) return;
 
+  if (remoteBridge.mode === 'guest' && remoteBridge.client?.connected) {
+  const ts = new Date().toISOString().slice(11, 22);
+  remoteBridge.client.publish(`${remoteBridge.baseTopic}/cmd`, cmd);
+  appendBusLog(`[${ts}] ME  > ${cmd}`, 'hw-tx');
+  return;
+  }
+
+  // Если подключено реальное железо по USB — шлём команду напрямую в UART
+  if (serialBridge.isConnected) {
+    sendSerialCommand(cmd);
+    return;
+  }
+
   const ts = new Date().toISOString().slice(11, 22);
   pulseLed('led-can', 120);
 
@@ -486,6 +499,307 @@ document.querySelectorAll('.preset-chip').forEach(chip => {
   });
 });
 
+// ==========================================
+// МОДУЛЬ ПОДКЛЮЧЕНИЯ РЕАЛЬНОГО ЖЕЛЕЗА (WEB SERIAL API)
+// ==========================================
+const serialBridge = {
+  port: null,
+  reader: null,
+  writer: null,
+  isConnected: false,
+  keepReading: false,
+  rxBuffer: ''
+};
+
+function updateSerialUi(connected) {
+  const hostWrap = document.getElementById('hostToggleWrap');
+  if (hostWrap) hostWrap.style.display = connected ? 'inline-flex' : 'none';
+  if (!connected) {
+    const chk = document.getElementById('chkShareUsb');
+    if (chk) chk.checked = false;
+    if (remoteBridge.mode === 'host') stopMqttBridge();
+  }
+  serialBridge.isConnected = connected;
+  const btn = document.getElementById('btnSerialConnect');
+  const baudSelect = document.getElementById('serialBaud');
+  if (btn) {
+    btn.textContent = connected ? '🟢 USB Подключен' : '🔌 Подключить USB';
+    btn.classList.toggle('connected', connected);
+  }
+  if (baudSelect) {
+    baudSelect.disabled = connected;
+  }
+}
+
+async function toggleSerialConnection() {
+  if (!('serial' in navigator)) {
+    appendBusLog('[SYS] ❌ Ваш браузер не поддерживает Web Serial API. Используйте Chrome, Edge или Яндекс.Браузер по HTTPS / localhost.', 'dtc');
+    return;
+  }
+
+  // Если уже подключено — корректно закрываем порт
+  if (serialBridge.isConnected) {
+    await disconnectSerial();
+    return;
+  }
+
+  try {
+    const baudRate = parseInt(document.getElementById('serialBaud')?.value || '115200', 10);
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate });
+
+    serialBridge.port = port;
+    serialBridge.keepReading = true;
+    serialBridge.rxBuffer = '';
+    serialBridge.writer = port.writable.getWriter();
+
+    updateSerialUi(true);
+    appendBusLog(`[USB] ✅ Порт открыт (${baudRate} бод). Виртуальный авто-опрос приостановлен, включён режим прямого обмена с MCU.`, 'elm');
+    pulseLed('led-pwr', 500);
+
+    // Запускаем фоновый цикл чтения входящего потока из UART
+    readSerialLoop();
+  } catch (err) {
+    if (err.name !== 'NotFoundError') {
+      appendBusLog(`[USB] ❌ Ошибка открытия порта: ${err.message}`, 'dtc');
+    }
+  }
+}
+
+async function disconnectSerial() {
+  serialBridge.keepReading = false;
+  try {
+    if (serialBridge.reader) {
+      await serialBridge.reader.cancel();
+      serialBridge.reader.releaseLock();
+      serialBridge.reader = null;
+    }
+    if (serialBridge.writer) {
+      serialBridge.writer.releaseLock();
+      serialBridge.writer = null;
+    }
+    if (serialBridge.port) {
+      await serialBridge.port.close();
+      serialBridge.port = null;
+    }
+  } catch (e) {
+    console.warn('Serial close warning:', e);
+  } finally {
+    updateSerialUi(false);
+    appendBusLog('[USB] 🔌 Соединение разорвано. Возврат к программной эмуляции.', 'elm');
+  }
+}
+
+async function readSerialLoop() {
+  const decoder = new TextDecoder();
+  while (serialBridge.port && serialBridge.port.readable && serialBridge.keepReading) {
+    serialBridge.reader = serialBridge.port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await serialBridge.reader.read();
+        if (done) break;
+        if (value) {
+          pulseLed('led-can', 80);
+          serialBridge.rxBuffer += decoder.decode(value, { stream: true });
+
+          // Разбиваем поток по строкам (\n или \r) или приглашению ELM327 ('>')
+          const lines = serialBridge.rxBuffer.split(/\r?\n/);
+          serialBridge.rxBuffer = lines.pop(); // остаток неполной строки оставляем в буфере
+
+          for (const rawLine of lines) {
+            const cleanLine = rawLine.replace(/>/g, '').trim();
+            if (cleanLine) {
+              const ts = new Date().toISOString().slice(11, 22);
+              const isError = cleanLine.includes('7F') || cleanLine.includes('ERR') || cleanLine.includes('NO DATA');
+              appendBusLog(`[${ts}] MCU < ${cleanLine}`, isError ? 'dtc' : 'hw-rx');
+              if (remoteBridge.mode === 'host' && remoteBridge.client?.connected) {
+                remoteBridge.client.publish(`${remoteBridge.baseTopic}/resp`, cleanLine);
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      if (serialBridge.keepReading) {
+        appendBusLog(`[USB] ⚠️ Сбой чтения порта: ${err.message}`, 'dtc');
+      }
+    } finally {
+      if (serialBridge.reader) {
+        serialBridge.reader.releaseLock();
+        serialBridge.reader = null;
+      }
+    }
+  }
+}
+
+async function sendSerialCommand(cmdText) {
+  if (!serialBridge.writer) return;
+  const encoder = new TextEncoder();
+  const payload = cmdText.trim() + '\r\n';
+  const ts = new Date().toISOString().slice(11, 22);
+
+  try {
+    await serialBridge.writer.write(encoder.encode(payload));
+    pulseLed('led-can', 120);
+    appendBusLog(`[${ts}] PC  > ${cmdText.trim()}`, 'hw-tx');
+  } catch (err) {
+    appendBusLog(`[USB] ❌ Ошибка отправки: ${err.message}`, 'dtc');
+    await disconnectSerial();
+  }
+}
+
+// Обработчик физического отключения кабеля USB
+if ('serial' in navigator) {
+  navigator.serial.addEventListener('disconnect', (e) => {
+    if (serialBridge.port === e.target) {
+      appendBusLog('[USB] ⚠️ USB-устройство физически отключено!', 'dtc');
+      disconnectSerial();
+    }
+  });
+}
+
+document.getElementById('btnSerialConnect')?.addEventListener('click', toggleSerialConnection);
+
+// ==========================================
+// СЕТЕВОЙ МОСТ ДЛЯ УДАЛЁННОГО СТЕНДА (MQTT WSS)
+// ==========================================
+const remoteBridge = {
+  client: null,
+  mode: 'off', // 'off' | 'guest' | 'host'
+  // Уникальный префикс топиков для вашего проекта (можно поменять на свой секретный ключ)
+  baseTopic: 'ecu_emulator_lab/krasnodar_stand_9482',
+  brokerUrl: 'wss://broker.emqx.io:8084/mqtt',
+  // Белый список безопасных команд от гостей из интернета
+  allowedRegex: /^(AT[A-Z0-9]{1,4}|0[1349](\s?[0-9A-F]{2}){0,2})$/
+};
+
+function startMqttBridge(targetMode) {
+  if (typeof mqtt === 'undefined') {
+    appendBusLog('[NET] ❌ Библиотека MQTT.js не загружена.', 'dtc');
+    return;
+  }
+
+  stopMqttBridge();
+
+  const clientId = 'ecu_web_' + Math.random().toString(16).slice(2, 10);
+  const options = {
+    clientId,
+    clean: true,
+    connectTimeout: 5000
+  };
+
+  // Если мы Host (раздаём USB) — настраиваем Last Will, чтобы при закрытии вкладки статус сразу стал offline
+  if (targetMode === 'host') {
+    options.will = {
+      topic: `${remoteBridge.baseTopic}/status`,
+      payload: 'offline',
+      qos: 1,
+      retain: true
+    };
+  }
+
+  const client = mqtt.connect(remoteBridge.brokerUrl, options);
+  remoteBridge.client = client;
+  remoteBridge.mode = targetMode;
+
+  client.on('connect', () => {
+    if (targetMode === 'host') {
+      client.publish(`${remoteBridge.baseTopic}/status`, 'online', { retain: true });
+      client.subscribe(`${remoteBridge.baseTopic}/cmd`);
+      appendBusLog('[NET] 📡 Режим ШЛЮЗА активен: ваш USB-стенд доступен из интернета!', 'elm');
+    } else if (targetMode === 'guest') {
+      client.subscribe(`${remoteBridge.baseTopic}/status`);
+      client.subscribe(`${remoteBridge.baseTopic}/resp`);
+      updateRemoteUi(true);
+      appendBusLog('[NET] 🌐 Подключено к облачному брокеру стенда. Ожидание статуса платы...', 'elm');
+    }
+  });
+
+  client.on('message', (topic, message) => {
+    const text = message.toString().trim();
+
+    // 1. Проверка статуса стенда для гостя
+    if (topic === `${remoteBridge.baseTopic}/status` && remoteBridge.mode === 'guest') {
+      if (text === 'online') {
+        appendBusLog('[NET] 🟢 Реальный стенд ОНЛАЙН! Ваши команды передаются на физическое железо.', 'elm');
+      } else {
+        appendBusLog('[NET] ⚠️ Физический стенд сейчас ОФЛАЙН. Отключитесь или используйте локальный эмулятор.', 'dtc');
+      }
+      return;
+    }
+
+    // 2. Host получил команду от удалённого гостя -> проверяем и шлём в USB
+    if (topic === `${remoteBridge.baseTopic}/cmd` && remoteBridge.mode === 'host') {
+      const upper = text.toUpperCase();
+      if (!remoteBridge.allowedRegex.test(upper)) {
+        appendBusLog(`[NET] 🛡️ Заблокирована неразрешённая команда гостя: "${upper}"`, 'dtc');
+        return;
+      }
+      if (serialBridge.isConnected) {
+        const ts = new Date().toISOString().slice(11, 22);
+        appendBusLog(`[${ts}] WEB > ${upper} (транзит в USB)`, 'net-rx');
+        sendSerialCommand(upper);
+      }
+      return;
+    }
+
+    // 3. Гость получил ответ от реального железа
+    if (topic === `${remoteBridge.baseTopic}/resp` && remoteBridge.mode === 'guest') {
+      const ts = new Date().toISOString().slice(11, 22);
+      pulseLed('led-can', 100);
+      appendBusLog(`[${ts}] HW  < ${text}`, 'net-rx');
+    }
+  });
+
+  client.on('error', (err) => {
+    appendBusLog(`[NET] ❌ Ошибка сети: ${err.message}`, 'dtc');
+  });
+}
+
+function stopMqttBridge() {
+  if (remoteBridge.client) {
+    if (remoteBridge.mode === 'host' && remoteBridge.client.connected) {
+      remoteBridge.client.publish(`${remoteBridge.baseTopic}/status`, 'offline', { retain: true });
+    }
+    remoteBridge.client.end(true);
+    remoteBridge.client = null;
+  }
+  remoteBridge.mode = 'off';
+  updateRemoteUi(false);
+}
+
+function updateRemoteUi(connected) {
+  const btn = document.getElementById('btnRemoteConnect');
+  if (btn) {
+    btn.textContent = connected ? '🟣 Стенд подключен' : '🌐 Удалённый стенд';
+    btn.classList.toggle('connected', connected);
+  }
+}
+
+// Кнопка подключения для посетителя сайта
+document.getElementById('btnRemoteConnect')?.addEventListener('click', () => {
+  if (remoteBridge.mode === 'guest') {
+    stopMqttBridge();
+    appendBusLog('[NET] 🔌 Отключено от удалённого стенда. Активен локальный эмулятор.', 'elm');
+  } else {
+    if (serialBridge.isConnected) {
+      appendBusLog('[SYS] Сначала отключите локальный USB-порт.', 'dtc');
+      return;
+    }
+    startMqttBridge('guest');
+  }
+});
+
+// Чекбокс "Раздавать USB в сеть" (появляется, когда вы подключили свою плату по USB)
+document.getElementById('chkShareUsb')?.addEventListener('change', (e) => {
+  if (e.target.checked && serialBridge.isConnected) {
+    startMqttBridge('host');
+  } else {
+    stopMqttBridge();
+    appendBusLog('[NET] Трансляция USB в сеть остановлена.', 'elm');
+  }
+});
+
 // Анимация SWEEP/WAVE и генерация фонового потока кадров в монитор шины
 setInterval(() => {
   const now = performance.now();
@@ -507,7 +821,7 @@ setInterval(() => {
   }
 
   // Вывод живых кадров CAN ISO-TP (если монитор не на паузе)
-  if (!busMonitor.paused) {
+  if (!busMonitor.paused && !serialBridge.isConnected && remoteBridge.mode !== 'guest') {
     const rpmRaw = Math.round(simState.pids['0x0C'] * 4);
     const rpmH = toHexByte((rpmRaw >> 8) & 0xFF);
     const rpmL = toHexByte(rpmRaw & 0xFF);

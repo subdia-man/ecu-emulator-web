@@ -154,7 +154,22 @@
           <div class="card">
             <div class="card-head" style="flex-wrap: wrap; gap: 8px;">
               <span>📡 Монитор шины ISO-TP (CAN 500 кбит/с &amp; ELM327)</span>
+              <select id="serialBaud" class="bus-select" title="Скорость UART (Baud Rate)">
+                <option value="115200" selected>115200 бод</option>
+                <option value="500000">500000 бод</option>
+                <option value="921600">921600 бод</option>
+                <option value="38400">38400 бод (HC-06)</option>
+                <option value="9600">9600 бод</option>
+              </select>
+              <button type="button" id="btnSerialConnect" class="btn-mini btn-serial">🔌 Подключить USB</button>
               <div class="bus-controls">
+                <button type="button" id="btnRemoteConnect" class="btn-mini btn-remote" title="Подключиться к удалённому стенду через интернет">
+                🌐 Удалённый стенд
+                </button>
+                <label class="host-toggle" id="hostToggleWrap" style="display: none;" title="Разрешить посетителям сайта отправлять команды в вашу плату">
+                  <input type="checkbox" id="chkShareUsb" />
+                  <span>Раздавать USB в сеть</span>
+                  </label>
                 <select id="busFilter" class="bus-select" title="Фильтр кадров">
                   <option value="all">Все кадры</option>
                   <option value="manual">Только ручные</option>
@@ -229,6 +244,7 @@
     </section>
   </main>
 
+  <script src="https://unpkg.com"></script>
   <script src="js/simulator.js"></script>
   <script src="js/profiles.js"></script>
 </body>
