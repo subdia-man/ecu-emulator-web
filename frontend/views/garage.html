@@ -1,0 +1,431 @@
+<div class="sim-intro">
+  <div>
+    <h1>🔧 Интерактивный гараж и физическая модель ДВС</h1>
+    <p class="muted">
+      Кликайте по узлам двигателя на схеме, чтобы моделировать неисправности,
+      менять детали и наблюдать реакцию ЭБУ.
+    </p>
+  </div>
+  <div class="sim-actions">
+    <button type="button" id="btnGarageExam" class="btn-warn">
+      🎲 Режим экзамена (скрытая поломка)
+    </button>
+    <button type="button" id="btnGarageFixAll" class="btn-primary">
+      ✨ Капремонт (всё исправно)
+    </button>
+  </div>
+</div>
+
+<div class="garage-layout">
+  <!-- ЛЕВАЯ ЧАСТЬ: ИНТЕРАКТИВНЫЙ SVG-РАЗРЕЗ ДВИГАТЕЛЯ -->
+  <div class="card garage-stage">
+    <div class="card-head">
+      <span>⚙️ Схема узлов ДВС (кликните по детали для осмотра)</span>
+      <span id="garageModeBadge" class="pill ok">Режим песочницы</span>
+    </div>
+
+    <div class="svg-container">
+      <svg id="engineSvg" viewBox="0 0 760 440" xmlns="http://w3.org">
+        <defs>
+          <linearGradient id="metalGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2a3548" />
+            <stop offset="100%" stop-color="#171e2b" />
+          </linearGradient>
+          <radialGradient id="sparkGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff7ae" />
+            <stop offset="50%" stop-color="#38bdf8" />
+            <stop offset="100%" stop-color="transparent" />
+          </radialGradient>
+        </defs>
+
+        <!-- Корпус блока цилиндров -->
+        <rect
+          x="230"
+          y="130"
+          width="260"
+          height="240"
+          rx="14"
+          fill="url(#metalGrad)"
+          stroke="#3b4963"
+          stroke-width="3"
+        />
+        <!-- Гильза цилиндра -->
+        <rect
+          x="295"
+          y="155"
+          width="130"
+          height="190"
+          rx="6"
+          fill="#0f1520"
+          stroke="#475569"
+          stroke-width="2"
+        />
+
+        <!-- Впускной коллектор (слева) -->
+        <path
+          d="M 70 175 L 295 175 L 295 205 L 110 205 L 110 235 L 70 235 Z"
+          fill="#1e293b"
+          stroke="#475569"
+          stroke-width="2"
+        />
+        <!-- Поток воздуха (анимируется) -->
+        <line
+          id="airflowLine"
+          x1="80"
+          y1="190"
+          x2="285"
+          y2="190"
+          stroke="#38bdf8"
+          stroke-width="4"
+          stroke-dasharray="10 8"
+        />
+        <!-- Индикатор подсоса воздуха (скрыт в норме) -->
+        <g id="svgLeakEffect" style="display: none">
+          <path
+            d="M 195 145 L 205 175 M 215 148 L 208 175"
+            stroke="#ef4444"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <text
+            x="155"
+            y="138"
+            fill="#f87171"
+            font-size="12"
+            font-weight="bold"
+          >
+            ПОДСОС ВОЗДУХА!
+          </text>
+        </g>
+
+        <!-- Выпускной коллектор (справа) -->
+        <path
+          d="M 425 175 L 670 175 L 670 205 L 425 205 Z"
+          fill="#291d1e"
+          stroke="#7f1d1d"
+          stroke-width="2"
+        />
+        <line
+          id="exhaustLine"
+          x1="435"
+          y1="190"
+          x2="660"
+          y2="190"
+          stroke="#f97316"
+          stroke-width="4"
+          stroke-dasharray="10 8"
+        />
+
+        <!-- Вспышка в камере сгорания -->
+        <ellipse
+          id="combustionFlash"
+          cx="360"
+          cy="212"
+          rx="55"
+          ry="18"
+          fill="url(#sparkGlow)"
+          opacity="0.8"
+        />
+
+        <!-- Поршень и шатун (двигаются в JS) -->
+        <g id="pistonGroup" transform="translate(0, 0)">
+          <rect
+            x="301"
+            y="215"
+            width="118"
+            height="52"
+            rx="4"
+            fill="#64748b"
+            stroke="#94a3b8"
+            stroke-width="2"
+          />
+          <line
+            x1="301"
+            y1="227"
+            x2="419"
+            y2="227"
+            stroke="#1e293b"
+            stroke-width="3"
+          />
+          <line
+            x1="301"
+            y1="236"
+            x2="419"
+            y2="236"
+            stroke="#1e293b"
+            stroke-width="3"
+          />
+          <rect
+            x="350"
+            y="267"
+            width="20"
+            height="75"
+            rx="4"
+            fill="#475569"
+            stroke="#94a3b8"
+            stroke-width="1.5"
+          />
+        </g>
+
+        <!-- Коленвал -->
+        <circle
+          cx="360"
+          cy="340"
+          r="34"
+          fill="#1e293b"
+          stroke="#64748b"
+          stroke-width="3"
+        />
+        <circle cx="360" cy="340" r="10" fill="#94a3b8" />
+
+        <!-- ========================================== -->
+        <!-- КЛИКАБЕЛЬНЫЕ УЗЛЫ ДЛЯ ДИАГНОСТИКИ И РЕМОНТА -->
+        <!-- ========================================== -->
+
+        <!-- 1. ДМРВ и Впуск (Intake) -->
+        <g class="svg-node" data-node="intake" transform="translate(115, 162)">
+          <rect
+            width="74"
+            height="48"
+            rx="8"
+            fill="#1e293b"
+            stroke="#38bdf8"
+            stroke-width="2"
+          />
+          <text
+            x="37"
+            y="21"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="11"
+            font-weight="bold"
+          >
+            ВПУСК
+          </text>
+          <text
+            x="37"
+            y="36"
+            text-anchor="middle"
+            fill="#38bdf8"
+            font-size="10"
+          >
+            ДМРВ / MAP
+          </text>
+          <circle class="node-dot" cx="66" cy="8" r="5" fill="#22c55e" />
+        </g>
+
+        <!-- 2. Катушка и свеча зажигания (Ignition) -->
+        <g class="svg-node" data-node="ignition" transform="translate(328, 72)">
+          <rect
+            width="64"
+            height="76"
+            rx="8"
+            fill="#1e293b"
+            stroke="#38bdf8"
+            stroke-width="2"
+          />
+          <rect x="26" y="76" width="12" height="22" fill="#cbd5e1" />
+          <text
+            x="32"
+            y="25"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="11"
+            font-weight="bold"
+          >
+            СВЕЧА
+          </text>
+          <text
+            x="32"
+            y="40"
+            text-anchor="middle"
+            fill="#38bdf8"
+            font-size="10"
+          >
+            Катушка №1
+          </text>
+          <circle class="node-dot" cx="56" cy="8" r="5" fill="#22c55e" />
+        </g>
+
+        <!-- 3. Топливная рампа и форсунка (Fuel) -->
+        <g class="svg-node" data-node="fuel" transform="translate(215, 108)">
+          <rect
+            width="82"
+            height="48"
+            rx="8"
+            fill="#1e293b"
+            stroke="#38bdf8"
+            stroke-width="2"
+          />
+          <text
+            x="41"
+            y="21"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="11"
+            font-weight="bold"
+          >
+            ТОПЛИВО
+          </text>
+          <text
+            x="41"
+            y="36"
+            text-anchor="middle"
+            fill="#38bdf8"
+            font-size="10"
+          >
+            Рампа / Форс.
+          </text>
+          <circle class="node-dot" cx="74" cy="8" r="5" fill="#22c55e" />
+        </g>
+
+        <!-- 4. Система охлаждения и термостат (Cooling) -->
+        <g class="svg-node" data-node="cooling" transform="translate(515, 250)">
+          <rect
+            width="125"
+            height="64"
+            rx="8"
+            fill="#1e293b"
+            stroke="#38bdf8"
+            stroke-width="2"
+          />
+          <text
+            x="62"
+            y="24"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="11"
+            font-weight="bold"
+          >
+            ОХЛАЖДЕНИЕ
+          </text>
+          <text
+            x="62"
+            y="40"
+            text-anchor="middle"
+            fill="#38bdf8"
+            font-size="10"
+          >
+            Термостат / ДТОЖ
+          </text>
+          <text
+            id="svgTempLabel"
+            x="62"
+            y="55"
+            text-anchor="middle"
+            fill="#94a3b8"
+            font-size="10"
+          >
+            ECT: 90 °C
+          </text>
+          <circle class="node-dot" cx="116" cy="9" r="5" fill="#22c55e" />
+        </g>
+
+        <!-- 5. Выхлоп и Лямбда-зонд (Exhaust / O2) -->
+        <g class="svg-node" data-node="exhaust" transform="translate(515, 152)">
+          <rect
+            width="125"
+            height="58"
+            rx="8"
+            fill="#1e293b"
+            stroke="#38bdf8"
+            stroke-width="2"
+          />
+          <text
+            x="62"
+            y="23"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="11"
+            font-weight="bold"
+          >
+            ВЫХЛОП / O2
+          </text>
+          <text
+            x="62"
+            y="39"
+            text-anchor="middle"
+            fill="#38bdf8"
+            font-size="10"
+          >
+            Лямбда / Катал.
+          </text>
+          <circle class="node-dot" cx="116" cy="9" r="5" fill="#22c55e" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Краткая сводка живых параметров прямо под мотором -->
+    <div class="garage-live-strip">
+      <div class="strip-item">
+        <span>Обороты:</span> <strong id="gLiveRpm">820 об/мин</strong>
+      </div>
+      <div class="strip-item">
+        <span>STFT1:</span> <strong id="gLiveStft">+0.8 %</strong>
+      </div>
+      <div class="strip-item">
+        <span>MAP:</span> <strong id="gLiveMap">33 кПа</strong>
+      </div>
+      <div class="strip-item">
+        <span>Топливо:</span> <strong id="gLiveFuel">360 кПа</strong>
+      </div>
+      <div class="strip-item">
+        <span>ECT:</span> <strong id="gLiveEct">90 °C</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПРАВАЯ ЧАСТЬ: КАРТОЧКА ОСМОТРА И РЕМОНТА УЗЛА -->
+  <div class="garage-inspector">
+    <div class="card">
+      <div class="card-head">
+        <span id="inspNodeTitle">🔍 Выберите узел на схеме</span>
+        <span id="inspNodeStatus" class="pill ok">Исправен</span>
+      </div>
+      <p id="inspNodeDesc" class="muted" style="margin-bottom: 14px">
+        Нажмите на любой блок на схеме двигателя слева (Впуск, Свеча, Топливо,
+        Охлаждение или Выхлоп), чтобы провести дефектовку или внести
+        неисправность.
+      </p>
+
+      <div id="inspControls" class="insp-actions" style="display: none">
+        <div class="muted" style="font-size: 12px; margin-bottom: 6px">
+          Моделирование неисправности:
+        </div>
+        <div id="inspFaultButtons" class="fault-btn-group"></div>
+
+        <hr style="border-color: rgba(255, 255, 255, 0.08); margin: 14px 0" />
+
+        <button
+          type="button"
+          id="btnReplacePart"
+          class="btn-primary"
+          style="width: 100%"
+        >
+          🛠️ Заменить узел на новый (Ремонт)
+        </button>
+      </div>
+    </div>
+
+    <!-- Блок экзамена / подсказки диагноста -->
+    <div class="card" id="examCard" style="display: none">
+      <div class="card-head">
+        <span>🎓 Режим экзамена: Поиск неисправности</span>
+        <span id="examScoreBadge" class="pill warn">В процессе</span>
+      </div>
+      <p id="examHintText" class="muted">
+        В двигателе скрыта неисправность! Перейдите во вкладку
+        <strong>«Виртуальный стенд»</strong>, изучите показания PID и коды DTC,
+        затем вернитесь сюда и замените вышедший из строя узел.
+      </p>
+      <div style="margin-top: 10px; display: flex; gap: 8px">
+        <button type="button" id="btnGoToStandFromGarage" class="btn-mini">
+          🎛️ Открыть сканер на стенде
+        </button>
+        <button type="button" id="btnGiveUpExam" class="btn-mini">
+          🏳️ Показать ответ
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
