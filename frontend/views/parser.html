@@ -1,0 +1,97 @@
+<div class="sim-intro">
+  <div>
+    <h1>🔍 Инженерный анализатор CAN / ISO-TP / UDS и мульти-ЭБУ</h1>
+    <p class="muted">
+      Побайтовая расшифровка сырых HEX-кадров (OBD-II &amp; UDS ISO 14229) и
+      эмуляция общения с блоками ДВС, АКПП, ABS/ESP и BCM.
+    </p>
+  </div>
+  <div class="sim-actions">
+    <button type="button" id="btnParserSampleMulti" class="btn-mini">
+      📋 Пример ISO-TP (VIN)
+    </button>
+    <button type="button" id="btnParserSampleNrc" class="btn-mini">
+      ⚠️ Пример ошибки (7F NRC)
+    </button>
+    <button type="button" id="btnParserClear" class="btn-mini">
+      🗑 Очистить
+    </button>
+  </div>
+</div>
+
+<div class="parser-layout">
+  <!-- ЛЕВАЯ КОЛОНКА: ДЕКОДЕР СЫРЫХ HEX-КАДРОВ -->
+  <div class="card">
+    <div class="card-head">
+      <span>🧬 Побайтовый декодер кадров (HEX / Лог шины)</span>
+      <span class="pill">ISO 15765-2 • UDS</span>
+    </div>
+
+    <textarea
+      id="parserHexInput"
+      class="parser-textarea"
+      rows="4"
+      placeholder="Вставьте HEX-байты (например: 03 22 F1 90 00 00 00 00 или 7E8: 03 7F 27 35 00 00 00 00) или скопируйте строку из Монитора шины..."
+    >
+04 41 0C 0C D0 00 00 00</textarea
+    >
+
+    <div
+      style="
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+        gap: 10px;
+        flex-wrap: wrap;
+      "
+    >
+      <span class="muted" style="font-size: 12px"
+        >Поддерживаются префиксы CAN ID (<code>7DF:</code>, <code>7E8:</code>),
+        пробелы и многострочные дампы.</span
+      >
+      <button type="button" id="btnRunParse" class="btn-primary">
+        🔍 Разобрать кадры
+      </button>
+    </div>
+
+    <div id="parserResultBox" class="parser-results"></div>
+  </div>
+
+  <!-- ПРАВАЯ КОЛОНКА: ПЕСОЧНИЦА МУЛЬТИ-ЭБУ (ДВС / АКПП / ABS / BCM) -->
+  <div class="card">
+    <div class="card-head">
+      <span>🚘 Песочница блоков управления (UDS / OBD-II)</span>
+      <span id="ecuIdBadge" class="pill ok">0x7E0 → 0x7E8</span>
+    </div>
+
+    <div class="ecu-selector-tabs" id="ecuSelectorTabs">
+      <button type="button" class="ecu-tab active" data-ecu="ecm">
+        ⚙️ ДВС (ECM)
+      </button>
+      <button type="button" class="ecu-tab" data-ecu="tcm">
+        🕹️ АКПП (TCM)
+      </button>
+      <button type="button" class="ecu-tab" data-ecu="abs">🛑 ABS / ESP</button>
+      <button type="button" class="ecu-tab" data-ecu="bcm">
+        💡 Кузов (BCM)
+      </button>
+    </div>
+
+    <p
+      id="ecuModuleDesc"
+      class="muted"
+      style="font-size: 13px; margin: 10px 0"
+    ></p>
+
+    <div class="muted" style="font-size: 12px; margin-bottom: 6px">
+      Типовые диагностические запросы к выбранному блоку:
+    </div>
+    <div id="ecuPresetList" class="ecu-preset-list"></div>
+
+    <div class="muted" style="font-size: 12px; margin: 12px 0 6px">
+      Обмен с выбранным блоком (кликните по строке для разбора):
+    </div>
+    <div id="ecuMiniLog" class="bus-log" style="height: 175px"></div>
+  </div>
+</div>
