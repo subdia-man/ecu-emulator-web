@@ -14,13 +14,36 @@
         <span class="brand-sub">Hardware • Studio • RF-Bridge AI</span>
       </div>
       <nav class="nav-tabs">
-        <button class="nav-btn active" data-tab="simulator" data-i18n="nav.simulator">🎛️ Виртуальный стенд</button>
-        <button class="nav-btn" data-tab="garage" data-i18n="nav.garage">🔧 Виртуальный гараж</button>
-        <button class="nav-btn" data-tab="parser" data-i18n="nav.parser">🔍 Парсер CAN / UDS</button>
-        <button class="nav-btn" data-tab="profiles" data-i18n="nav.profiles">📁 Библиотека профилей</button>
-        <button class="nav-btn" data-tab="wiki" data-i18n="nav.wiki">📚 База знаний</button>
-        <button class="nav-btn" data-tab="about" data-i18n="nav.about">⚙️ О системе</button>
-        <button type="button" id="btnLangToggle" class="nav-btn lang-btn" title="Switch language / Сменить язык">🌐 EN</button>
+        <button
+          class="nav-btn active"
+          data-tab="simulator"
+          data-i18n="nav.simulator"
+        >
+          🎛️ Виртуальный стенд
+        </button>
+        <button class="nav-btn" data-tab="garage" data-i18n="nav.garage">
+          🔧 Виртуальный гараж
+        </button>
+        <button class="nav-btn" data-tab="parser" data-i18n="nav.parser">
+          🔍 Парсер CAN / UDS
+        </button>
+        <button class="nav-btn" data-tab="profiles" data-i18n="nav.profiles">
+          📁 Библиотека профилей
+        </button>
+        <button class="nav-btn" data-tab="wiki" data-i18n="nav.wiki">
+          📚 База знаний
+        </button>
+        <button class="nav-btn" data-tab="about" data-i18n="nav.about">
+          ⚙️ О системе
+        </button>
+        <button
+          type="button"
+          id="btnLangToggle"
+          class="nav-btn lang-btn"
+          title="Switch language / Сменить язык"
+        >
+          🌐 EN
+        </button>
       </nav>
     </header>
 
@@ -56,6 +79,162 @@
         data-view="views/about.html"
       ></section>
     </main>
+
+    <footer class="site-footer">
+      <div class="footer-grid">
+        <!-- Колонка 1: О проекте и счётчик -->
+        <div class="footer-col">
+          <div class="brand" style="margin-bottom: 10px">
+            <span class="brand-badge">ECU-EMULATOR.RU</span>
+          </div>
+          <p
+            class="muted"
+            style="font-size: 13px; line-height: 1.5"
+            data-i18n="foot.desc"
+          >
+            Открытая инженерная платформа для разработки, диагностики и изучения
+            автомобильных протоколов CAN, ISO-TP, OBD-II и UDS.
+          </p>
+          <div class="visitor-counter-box">
+            <span
+              >👁️
+              <span data-i18n="foot.visitors">Посетителей портала:</span></span
+            >
+            <strong id="statUniqueCount">—</strong>
+            <span class="muted" style="font-size: 11px"
+              >(<span data-i18n="foot.today">сегодня:</span>
+              <span id="statTodayCount">—</span>)</span
+            >
+          </div>
+        </div>
+
+        <!-- Колонка 2: Интерактивная карта сайта -->
+        <div class="footer-col">
+          <h4 data-i18n="foot.sitemap">Карта сайта</h4>
+          <ul class="footer-links">
+            <li>
+              <a
+                href="#simulator"
+                data-goto-tab="simulator"
+                data-i18n="nav.simulator"
+                >🎛️ Виртуальный стенд</a
+              >
+            </li>
+            <li>
+              <a href="#garage" data-goto-tab="garage" data-i18n="nav.garage"
+                >🔧 Виртуальный гараж</a
+              >
+            </li>
+            <li>
+              <a href="#parser" data-goto-tab="parser" data-i18n="nav.parser"
+                >🔍 Парсер CAN / UDS</a
+              >
+            </li>
+            <li>
+              <a
+                href="#profiles"
+                data-goto-tab="profiles"
+                data-i18n="nav.profiles"
+                >📁 Библиотека профилей</a
+              >
+            </li>
+            <li>
+              <a href="#wiki" data-goto-tab="wiki" data-i18n="nav.wiki"
+                >📚 База знаний</a
+              >
+            </li>
+            <li>
+              <a href="#about" data-goto-tab="about" data-i18n="nav.about"
+                >⚙️ О системе</a
+              >
+            </li>
+          </ul>
+        </div>
+
+        <!-- Колонка 3: Репозитории экосистемы на GitHub -->
+        <div class="footer-col">
+          <h4 data-i18n="foot.ecosystem">Экосистема на GitHub</h4>
+          <ul class="footer-links">
+            <li>
+              <a
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                >📶 ESP32-S3 RF-Bridge + TinyML</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                >💻 ECU Emulator Studio</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                >🌐 ECU Emulator Web Portal</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                >📐 ISO / SAE Docs &amp; Schematics</a
+              >
+            </li>
+          </ul>
+        </div>
+
+        <!-- Колонка 4: Кнопки связи и соцсети -->
+        <div class="footer-col">
+          <h4 data-i18n="foot.contacts">Сообщество и связь</h4>
+          <div class="footer-social-btns">
+            <a
+              href="https://github.com/subdia-man"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="footer-btn"
+              data-i18n="foot.github"
+              >🐙 GitHub Профиль</a
+            >
+            <a
+              href="https://t.me"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="footer-btn"
+              data-i18n="foot.telegram"
+              >✈️ Telegram: @ecuemulator_ru</a
+            >
+            <a
+              href="mailto:subdia.subdia@https://gmail.com"
+              class="footer-btn"
+              data-i18n="foot.email"
+              >✉️ Написать автору</a
+            >
+            <button
+              type="button"
+              id="btnScrollTop"
+              class="footer-btn"
+              data-i18n="foot.top"
+            >
+              ⬆️ Наверх страницы
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 ECU-EMULATOR.RU • Denis Cherevko (subdia-man)</span>
+        <span class="muted"
+          >ISO 15765-4 • ISO 14229 (UDS) • SAE J1979 • TinyML</span
+        >
+      </div>
+    </footer>
 
     <script src="js/mqtt.min.js"></script>
     <script src="js/app.js"></script>

@@ -69,7 +69,12 @@ const I18N_DICT = {
     'foot.sitemap': 'Карта сайта',
     'foot.ecosystem': 'Экосистема проекта',
     'foot.contacts': 'Сообщество и связь',
-    'foot.visitors': 'Посетителей портала:'
+    'foot.visitors': 'Посетителей портала:',
+    'foot.today': 'сегодня:',
+    'foot.github': '🐙 GitHub Профиль',
+    'foot.telegram': '✈️ Telegram: @ecuemulator_ru',
+    'foot.email': '✉️ Написать автору',
+    'foot.top': '⬆️ Наверх страницы',
   },
 
   en: {
@@ -139,7 +144,12 @@ const I18N_DICT = {
     'foot.sitemap': 'Site Map',
     'foot.ecosystem': 'Project Ecosystem',
     'foot.contacts': 'Community & Links',
-    'foot.visitors': 'Total Visitors:'
+    'foot.visitors': 'Total Visitors:',
+    'foot.today': 'today:',
+    'foot.github': '🐙 GitHub Profile',
+    'foot.telegram': '✈️ Telegram: @ecuemulator_ru',
+    'foot.email': '✉️ Contact Author',
+    'foot.top': '⬆️ Back to Top',
   }
 };
 
