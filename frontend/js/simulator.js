@@ -20,6 +20,25 @@ class EcuAntiSpam {
 
     // 3. Очередь схлопывания для ползунков (Throttle)
     this.pidTimers = new Map();
+
+    // 4. Отображение счётчика срабатываний защиты от спама
+    this.blockedCount = 0;
+  }
+
+    _registerBlock(reasonText) {
+    this.blockedCount++;
+    appendBusLog(reasonText, 'dtc');
+    if (typeof renderTftScreen === 'function') {
+      renderTftScreen();
+    }
+  }
+
+  resetStats() {
+    this.blockedCount = 0;
+    this.outRecent.clear();
+    if (typeof renderTftScreen === 'function') {
+      renderTftScreen();
+    }
   }
 
   _consume(type) {
@@ -50,11 +69,11 @@ class EcuAntiSpam {
     const now = performance.now();
     const last = this.outRecent.get(cmdKey);
     if (last && (now - last) < dedupMs) {
-      appendBusLog(`[SYS] 🛡️ Антиспам: дубликат "${cmdKey}" заблокирован`, 'dtc');
+      this._registerBlock(`[SYS] 🛡️ Антиспам: дубликат "${cmdKey}" заблокирован`, 'dtc');
       return false;
     }
     if (!this._consume('out')) {
-      appendBusLog('[SYS] 🛡️ Антиспам: слишком частая отправка команд (Rate Limit)', 'dtc');
+      this._registerBlock(`[SYS] 🛡️ Антиспам: дубликат "${cmdKey}" заблокирован`, 'dtc');
       return false;
     }
     this.outRecent.set(cmdKey, now);
@@ -73,7 +92,7 @@ class EcuAntiSpam {
       return false; // Молча отбрасываем дубль из сети, чтобы не спамить лог
     }
     if (!this._consume('host')) {
-      appendBusLog('[NET] 🛡️ ШЛЮЗ: превышен лимит входящих запросов из сети (флуд отброшен)', 'dtc');
+      this._registerBlock('[NET] 🛡️ ШЛЮЗ: превышен лимит входящих запросов из сети (флуд отброшен)', 'dtc');
       return false;
     }
     this.hostLastCmd = cmd;
@@ -186,7 +205,16 @@ function renderTftScreen() {
 
   document.getElementById('badgeBle').classList.toggle('on', simState.bleConnected);
   document.getElementById('oledClients').textContent = `STU:Y ELM:- BLE:${simState.bleConnected ? 'Y' : '-'}`;
-  document.getElementById('oledLora').textContent = `LoRa:OK #${simState.loraCount} ${simState.lastLoraTag}`;
+  const oledLoraEl = document.getElementById('oledLora');
+  if (oledLoraEl) {
+    if (typeof antiSpam !== 'undefined' && antiSpam.blockedCount > 0) {
+      oledLoraEl.textContent = `SHIELD:ON DROP:${antiSpam.blockedCount}`;
+      oledLoraEl.style.color = '#fbbf24';
+    } else {
+      oledLoraEl.textContent = `LoRa:OK #${simState.loraCount} ${simState.lastLoraTag}`;
+      oledLoraEl.style.color = '';
+    }
+  }
 
   bodyEl.innerHTML = '';
 
@@ -587,6 +615,10 @@ document.getElementById('btnBusPause')?.addEventListener('click', (e) => {
 document.getElementById('btnBusClear')?.addEventListener('click', () => {
   const logEl = document.getElementById('canBusLog');
   if (logEl) logEl.innerHTML = '';
+
+  if (typeof antiSpam !== 'undefined') {
+    antiSpam.resetStats();
+  }
 });
 
 document.getElementById('busFilter')?.addEventListener('change', (e) => {
@@ -723,7 +755,11 @@ async function readSerialLoop() {
             const cleanLine = rawLine.replace(/>/g, '').trim();
             if (cleanLine) {
               const ts = new Date().toISOString().slice(11, 22);
-              const isError = cleanLine.includes('7F') || cleanLine.includes('ERR') || cleanLine.includes('NO DATA');
+              const isError = cleanLine.includes('7F') ||
+                              cleanLine.includes('ERR') ||
+                              cleanLine.includes('NO DATA') ||
+                              cleanLine.includes('BUSY') ||
+                              cleanLine.includes('BUFFER FULL');
               appendBusLog(`[${ts}] MCU < ${cleanLine}`, isError ? 'dtc' : 'hw-rx');
               if (remoteBridge.mode === 'host' && remoteBridge.client?.connected) {
                 remoteBridge.client.publish(`${remoteBridge.baseTopic}/resp`, cleanLine);
@@ -859,8 +895,13 @@ function startMqttBridge(targetMode) {
     // 3. Гость получил ответ от реального железа
     if (topic === `${remoteBridge.baseTopic}/resp` && remoteBridge.mode === 'guest') {
       const ts = new Date().toISOString().slice(11, 22);
+      const isAlert = text.includes('7F') ||
+                      text.includes('ERR') ||
+                      text.includes('NO DATA') ||
+                      text.includes('BUSY') ||
+                      text.includes('BUFFER FULL');
       pulseLed('led-can', 100);
-      appendBusLog(`[${ts}] HW  < ${text}`, 'net-rx');
+      appendBusLog(`[${ts}] HW  < ${text}`, isAlert ? 'dtc' : 'net-rx');
     }
   });
 
