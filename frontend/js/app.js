@@ -51,6 +51,8 @@ function initNavigation() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadViews();
+  await loadScript('js/i18n.js');
+  if (typeof initI18n === 'function') initI18n();
   initNavigation();
 
   // Последовательно подключаем модули вкладок после того, как вся HTML-разметка в DOM
