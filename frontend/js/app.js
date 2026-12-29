@@ -59,4 +59,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadScript('js/garage.js');
   await loadScript('js/parser.js');
   await loadScript('js/wiki.js');
+  await loadScript('js/oscilloscope.js');
 });
