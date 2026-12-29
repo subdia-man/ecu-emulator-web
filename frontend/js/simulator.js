@@ -129,6 +129,15 @@ const SIM_PIDS_META = [
   { key: '0x11', name: 'Дроссель', unit: '%', min: 0, max: 100, step: 0.5, val: 12.2 }
 ];
 
+function getLocalizedUnit(unit) {
+  if (typeof currentLang !== 'undefined' && currentLang === 'en') {
+    if (unit === 'об/мин') return 'rpm';
+    if (unit === 'км/ч') return 'km/h';
+    if (unit === 'кПа') return 'kPa';
+  }
+  return unit;
+}
+
 const simState = {
   screenMode: 'SLOTS', // 'SLOTS' | 'DETAILS'
   slots: [],
@@ -174,7 +183,7 @@ function renderSliders() {
     div.innerHTML = `
       <label>
         <span>${p.name}</span>
-        <strong id="lbl_${p.key}">${Number(val).toFixed(p.step < 1 ? 1 : 0)} ${p.unit}</strong>
+        <strong id="lbl_${p.key}">${Number(val).toFixed(p.step < 1 ? 1 : 0)} ${getLocalizedUnit(p.unit)}</strong>
       </label>
       <input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${val}" data-pid="${p.key}" />
     `;
@@ -185,7 +194,7 @@ function renderSliders() {
         simState.dynamicRules[p.key].mode = 'STATIC';
       }
       // Текст меняем мгновенно для плавности ползунка
-      document.getElementById(`lbl_${p.key}`).textContent = `${v.toFixed(p.step < 1 ? 1 : 0)} ${p.unit}`;
+      document.getElementById(`lbl_${p.key}`).textContent = `${v.toFixed(p.step < 1 ? 1 : 0)} ${getLocalizedUnit(p.unit)}`;
 
       // А пересчёт экрана, AI и возможную отправку схлопываем раз в 100 мс
       antiSpam.throttleAction(`slider_${p.key}`, () => {
@@ -246,7 +255,7 @@ function renderTftScreen() {
       const val = Number(simState.pids[p.key]).toFixed(p.step < 1 ? 1 : 0);
       row.innerHTML = `
         <span>${p.key} ${p.name.split(' ')[0]}</span>
-        <span>${val} ${p.unit}</span>
+        <span>${val} ${getLocalizedUnit(p.unit)}</span>
       `;
       bodyEl.appendChild(row);
     });
@@ -966,7 +975,7 @@ setInterval(() => {
         const k = rule.mode === 'WAVE' ? (0.5 - 0.5 * Math.cos(phase * Math.PI * 2)) : phase;
         simState.pids[p.key] = rule.min + (rule.max - rule.min) * k;
         const lbl = document.getElementById(`lbl_${p.key}`);
-        if (lbl) lbl.textContent = `${simState.pids[p.key].toFixed(p.step < 1 ? 1 : 0)} ${p.unit}`;
+        if (lbl) lbl.textContent = `${simState.pids[p.key].toFixed(p.step < 1 ? 1 : 0)} ${getLocalizedUnit(p.unit)}`;
         changed = true;
       }
     });
@@ -987,3 +996,9 @@ setInterval(() => {
     pulseLed('led-can', 80);
   }
 }, 350);
+
+window.addEventListener('langChanged', () => {
+  if (typeof renderSliders === 'function') renderSliders();
+  if (typeof renderTftScreen === 'function') renderTftScreen();
+  if (typeof evaluateTinyMl === 'function') evaluateTinyMl();
+});
