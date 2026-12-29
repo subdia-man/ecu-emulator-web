@@ -1,251 +1,66 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ECU Emulator — OBD-II & TinyML</title>
-  <link rel="stylesheet" href="css/style.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-badge">ECU-EMULATOR.RU</span>
-      <span class="brand-sub">Hardware • Studio • RF-Bridge AI</span>
-    </div>
-    <nav class="nav-tabs">
-      <button class="nav-btn active" data-tab="simulator">🎛️ Виртуальный стенд</button>
-      <button class="nav-btn" data-tab="profiles">📁 Библиотека профилей</button>
-      <button class="nav-btn" data-tab="about">⚙️ О системе и протоколе</button>
-    </nav>
-  </header>
-
-  <main class="container">
-    <!-- ВКЛАДКА 1: ЦИФРОВОЙ ДВОЙНИК АППАРАТНОГО СТЕНДА -->
-    <section id="tab-simulator" class="tab-panel active">
-      <div class="sim-intro">
-        <div>
-          <h1>Интерактивный цифровой двойник ECU Emulator HW</h1>
-          
-        </div>
-        <div class="sim-actions">
-          <button id="btnSimScenario" class="btn-warn">⚡ Квест: Сымитировать поломку</button>
-          <button id="btnExportSimJson" class="btn-primary">💾 Скачать JSON для Studio</button>
-        </div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECU Emulator — OBD-II, CAN/UDS & TinyML</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/modules.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">ECU-EMULATOR.RU</span>
+        <span class="brand-sub">Hardware • Studio • RF-Bridge AI</span>
       </div>
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="simulator">
+          🎛️ Виртуальный стенд
+        </button>
+        <button class="nav-btn" data-tab="garage">🔧 Виртуальный гараж</button>
+        <button class="nav-btn" data-tab="parser">🔍 Парсер CAN / UDS</button>
+        <button class="nav-btn" data-tab="profiles">
+          📁 Библиотека профилей
+        </button>
+        <button class="nav-btn" data-tab="wiki">📚 База знаний</button>
+        <button class="nav-btn" data-tab="about">⚙️ О системе</button>
+      </nav>
+    </header>
 
-      <div class="sim-workspace">
-        <!-- ЛЕВАЯ КОЛОНКА: ФОТО УСТРОЙСТВА С ЖИВЫМИ ЭКРАНАМИ И КНОПКАМИ -->
-        <div class="device-stage">
-          <div class="device-wrapper" id="deviceWrapper">
-            <img src="assets/device.png" alt="ECU Emulator Hardware" class="device-photo" />
+    <main class="container">
+      <section
+        id="tab-simulator"
+        class="tab-panel active"
+        data-view="views/simulator.html"
+      ></section>
+      <section
+        id="tab-garage"
+        class="tab-panel"
+        data-view="views/garage.html"
+      ></section>
+      <section
+        id="tab-parser"
+        class="tab-panel"
+        data-view="views/parser.html"
+      ></section>
+      <section
+        id="tab-profiles"
+        class="tab-panel"
+        data-view="views/profiles.html"
+      ></section>
+      <section
+        id="tab-wiki"
+        class="tab-panel"
+        data-view="views/wiki.html"
+      ></section>
+      <section
+        id="tab-about"
+        class="tab-panel"
+        data-view="views/about.html"
+      ></section>
+    </main>
 
-            <!-- ДИСПЛЕЙ STM32 ST7789 (320x240) В РАМКЕ STEAMPUNK -->
-            <div class="tft-screen" id="tftScreen">
-              <span class="sp-bolt tl"></span>
-              <span class="sp-bolt tr"></span>
-              <span class="sp-bolt bl"></span>
-              <span class="sp-bolt br"></span>
-              <div class="tft-header">
-                <span id="tftTitle">[OBD-II] SLOTS (5/64)</span>
-                <div class="tft-badges">
-                  <span id="badgeLink" class="badge on">WFI</span>
-                  <span id="badgeCan" class="badge on">CAN</span>
-                  <span id="badgeBle" class="badge">BLE</span>
-                </div>
-              </div>
-              <div class="tft-body" id="tftBody"></div>
-              <div class="tft-footer" id="tftFooter">
-                <span class="tft-btn active" id="tftBtnLeft">VIEW / LOAD</span>
-                <span class="tft-btn" id="tftBtnRight">DELETE</span>
-              </div>
-            </div>
-
-            <!-- OLED-ЭКРАН HELTEC RF-BRIDGE -->
-            <div class="oled-screen" id="oledScreen">
-              <span class="sp-bolt tl"></span>
-              <span class="sp-bolt tr"></span>
-              <span class="sp-bolt bl"></span>
-              <span class="sp-bolt br"></span>
-
-              <div class="oled-line title">ECU RF-Bridge + AI</div>
-              <div class="oled-line">IP: 192.168.1.106</div>
-              <div class="oled-line" id="oledClients">STU:Y ELM:- BLE:-</div>
-              <div class="oled-line" id="oledLora">LoRa:OK #0 NONE</div>
-            </div>
-
-            <!-- БЛОК ВИРТУАЛЬНЫХ СВЕТОДИОДОВ НА КОРПУСЕ ПУЛЬТА -->
-            <div class="hw-leds-bar" title="Аппаратная индикация состояния комплекса">
-              <div class="led-unit">
-                <span id="led-pwr" class="hw-led led-green active"></span>
-                <span class="led-label">PWR</span>
-              </div>
-              <div class="led-unit">
-                <span id="led-can" class="hw-led led-amber"></span>
-                <span class="led-label">CAN TX/RX</span>
-              </div>
-              <div class="led-unit">
-                <span id="led-lora" class="hw-led led-cyan active"></span>
-                <span class="led-label">LoRa</span>
-              </div>
-              <div class="led-unit">
-                <span id="led-bt" class="hw-led led-blue"></span>
-                <span class="led-label">ELM BT</span>
-              </div>
-            </div>
-
-            <!-- КЛИКАБЕЛЬНАЯ МАТРИЦА 4x4 НА ФОТО -->
-            <div class="keypad-grid">
-              <span class="sp-bolt tl"></span>
-              <span class="sp-bolt tr"></span>
-              <span class="sp-bolt bl"></span>
-              <span class="sp-bolt br"></span>
-
-              <button class="hw-key" data-key="1" title="1">1</button>
-              <button class="hw-key" data-key="2" title="Вверх (2)">2 ▲</button>
-              <button class="hw-key" data-key="3" title="3">3</button>
-              <button class="hw-key" data-key="A" title="Ввод / Редактировать (A)">A ↵</button>
-
-              <button class="hw-key" data-key="4" title="Влево / Уменьшить (4)">4 ◀</button>
-              <button class="hw-key" data-key="5" title="ОК / Подтвердить (5)">5 OK</button>
-              <button class="hw-key" data-key="6" title="Вправо / Увеличить (6)">6 ▶</button>
-              <button class="hw-key" data-key="B" title="Назад (B)">B ↩</button>
-
-              <button class="hw-key" data-key="7" title="7">7</button>
-              <button class="hw-key" data-key="8" title="Вниз (8)">8 ▼</button>
-              <button class="hw-key" data-key="9" title="9">9</button>
-              <button class="hw-key" data-key="C" title="Вбросить / Сбросить DTC (C)">C DTC</button>
-
-              <button class="hw-key" data-key="*" title="Режим SWEEP / WAVE (*)">*</button>
-              <button class="hw-key" data-key="0" title="0">0</button>
-              <button class="hw-key" data-key="#" title="Подключить CarScanner BLE (#)"># BLE</button>
-              <button class="hw-key" data-key="D" title="Старт/Пауза динамики (D)">D RUN</button>
-            </div>
-
-            <!-- 4 КНОПКИ РАДИОПУЛЬТА / RF-BRIDGE ВОКРУГ OLED -->
-            <button class="hw-rf-btn rf-tl" data-rf="slot_prev" title="LoRa: Предыдущий слот"></button>
-            <button class="hw-rf-btn rf-tr" data-rf="dtc_clear" title="LoRa: Сброс ошибок DTC"></button>
-            <button class="hw-rf-btn rf-bl" data-rf="dtc_inject" title="LoRa: Вброс ошибки P0301"></button>
-            <button class="hw-rf-btn rf-br" data-rf="slot_next" title="LoRa: Следующий слот"></button>
-          </div>
-          <div class="key-legend">
-            Подсказка: Можно также управлять с клавиатуры ПК — стрелки <code>↑ ↓ ← →</code>, <code>Enter</code>, <code>Esc</code>.
-          </div>
-        </div>
-
-        <!-- ПРАВАЯ КОЛОНКА: ПАНЕЛЬ ПАРАМЕТРОВ, ШИНА CAN/ELM327 И AI-ВЕРДИКТ -->
-        <div class="telemetry-panel">
-          <div class="card">
-            <div class="card-head">
-              <span>🎚️ Быстрая регулировка PID (Service 01)</span>
-              <span id="activeCarTag" class="pill">Ford Focus</span>
-            </div>
-            <div id="pidSliders" class="sliders-grid"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <span>🧠 Бортовой ИИ-диагност (TinyML ESP32-S3)</span>
-              <span id="aiConfidence" class="pill ok">98.4%</span>
-            </div>
-            <div id="aiVerdict" class="ai-verdict">✅ Двигатель работает в штатном режиме</div>
-            <div id="aiDtcRow" class="dtc-row">Активные DTC: нет</div>
-          </div>
-
-          <div class="card">
-            <div class="card-head" style="flex-wrap: wrap; gap: 8px;">
-              <span>📡 Монитор шины ISO-TP (CAN 500 кбит/с &amp; ELM327)</span>
-              <select id="serialBaud" class="bus-select" title="Скорость UART (Baud Rate)">
-                <option value="115200" selected>115200 бод</option>
-                <option value="500000">500000 бод</option>
-                <option value="921600">921600 бод</option>
-                <option value="38400">38400 бод (HC-06)</option>
-                <option value="9600">9600 бод</option>
-              </select>
-              <button type="button" id="btnSerialConnect" class="btn-mini btn-serial">🔌 Подключить USB</button>
-              <div class="bus-controls">
-                <button type="button" id="btnRemoteConnect" class="btn-mini btn-remote" title="Подключиться к удалённому стенду через интернет">
-                🌐 Удалённый стенд
-                </button>
-                <label class="host-toggle" id="hostToggleWrap" style="display: none;" title="Разрешить посетителям сайта отправлять команды в вашу плату">
-                  <input type="checkbox" id="chkShareUsb" />
-                  <span>Раздавать USB в сеть</span>
-                  </label>
-                <select id="busFilter" class="bus-select" title="Фильтр кадров">
-                  <option value="all">Все кадры</option>
-                  <option value="manual">Только ручные</option>
-                  <option value="dtc">DTC / Ошибки</option>
-                </select>
-                <button type="button" id="btnBusPause" class="btn-mini">⏸ Пауза</button>
-                <button type="button" id="btnBusClear" class="btn-mini">🗑 Очистить</button>
-                <span class="pill">0x7DF → 0x7E8</span>
-              </div>
-            </div>
-
-          <div id="canBusLog" class="bus-log"></div>
-
-          <div class="bus-presets">
-            <span class="muted" style="font-size: 11px;">Быстрые команды:</span>
-            <button type="button" class="preset-chip" data-cmd="01 0C">01 0C (RPM)</button>
-            <button type="button" class="preset-chip" data-cmd="01 05">01 05 (ECT)</button>
-            <button type="button" class="preset-chip" data-cmd="03">03 (Чтение DTC)</button>
-            <button type="button" class="preset-chip" data-cmd="04">04 (Сброс DTC)</button>
-            <button type="button" class="preset-chip" data-cmd="09 02">09 02 (VIN)</button>
-            <button type="button" class="preset-chip" data-cmd="ATZ">ATZ</button>
-            <button type="button" class="preset-chip" data-cmd="ATRV">ATRV</button>
-          </div>
-
-          <div class="bus-input-row">
-            <input
-              type="text"
-              id="busCmdInput"
-              class="bus-input"
-              placeholder="Введите OBD-II HEX (напр. 01 0D, 03, 09 02) или AT-команду (ATZ, ATRV)..."
-              autocomplete="off"
-            />
-            <button type="button" id="btnBusSend" class="btn-primary btn-mini">Отправить ↵</button>
-          </div>
-          </div>
-
-          </div>
-        </div>
-    </section>
-
-    <!-- ВКЛАДКА 2: ОБЛАЧНАЯ БИБЛИОТЕКА ПРОФИЛЕЙ -->
-    <section id="tab-profiles" class="tab-panel">
-      <div class="profiles-header">
-        <div>
-          <h2>Облачный каталог конфигураций ЭБУ (Формат V2)</h2>
-          <p class="muted">Готовые слепки реальных автомобилей для загрузки в ECU Emulator Studio или мгновенного запуска на виртуальном стенде.</p>
-        </div>
-        <label class="btn-primary upload-label">
-          ⬆️ Загрузить свой .json
-          <input type="file" id="uploadProfileInput" accept=".json" hidden />
-        </label>
-      </div>
-      <div id="profilesGrid" class="profiles-grid"></div>
-    </section>
-
-    <!-- ВКЛАДКА 3: ДОКУМЕНТАЦИЯ И ПО -->
-    <section id="tab-about" class="tab-panel">
-      <div class="docs-grid">
-        <div class="card">
-          <h3>🔧 Аппаратная платформа (STM32F401)</h3>
-          <p class="muted">Аппаратный эмулятор автомобильных ЭБУ с поддержкой CAN (MCP2515, 11/29-bit, ISO 15765-4), K-Line (ISO 9141-2 / KWP2000), энергонезависимой памятью W25Q128 на 64 профиля и автономным дисплеем ST7789.</p>
-        </div>
-        <div class="card">
-          <h3>📶 Беспроводной мост RF-Bridge + AI (ESP32-S3)</h3>
-          <p class="muted">Модуль на базе Heltec WiFi LoRa 32 V3 обеспечивает одновременную работу по Wi-Fi (TCP :8888 для Studio и :35000 для автосканеров), Bluetooth LE (CarScanner / Torque), радиоканалу LoRa 433 МГц и встроенную нейросеть TinyML на 24 класса неисправностей.</p>
-        </div>
-        <div class="card">
-          <h3>💻 ECU Emulator Studio</h3>
-          <p class="muted">Кроссплатформенный конфигуратор для создания профилей Service 01 / 02 / 03 / 05 / 06 / 09 / 0A, генерации динамических сигналов (SWEEP, RAMP, WAVE) и пакетной прошивки слотов во Flash-память по USB и Wi-Fi.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <script src="js/mqtt.min.js"></script>
-  <script src="js/simulator.js"></script>
-  <script src="js/profiles.js"></script>
-</body>
+    <script src="js/mqtt.min.js"></script>
+    <script src="js/app.js"></script>
+  </body>
 </html>
