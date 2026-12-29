@@ -21,6 +21,7 @@ const RU_TO_EN_MAP = new Map([
   ['⚡ Квест: Сымитировать поломку', '⚡ Quest: Simulate Fault'],
   ['💾 Скачать JSON для Studio', '💾 Download JSON for Studio'],
   ['🎚️ Быстрая регулировка PID (Service 01)', '🎚️ Quick PID Adjustment (Service 01)'],
+  ['Подсказка: Можно также управлять с клавиатуры ПК — стрелки', 'Tip: You can also control using PC keyboard — arrow keys'],
   ['🧠 Бортовой ИИ-диагност (TinyML ESP32-S3)', '🧠 Onboard AI Diagnostician (TinyML ESP32-S3)'],
   ['✅ Двигатель работает в штатном режиме', '✅ Engine operating normally'],
   ['Активные DTC: нет', 'Active DTCs: none'],
@@ -65,6 +66,14 @@ const RU_TO_EN_MAP = new Map([
   // Вкладка 2: Виртуальный гараж
   ['🔧 Интерактивный гараж и физическая модель ДВС', '🔧 Interactive Garage & Engine Physics Model'],
   ['Кликайте по узлам двигателя на схеме, чтобы моделировать неисправности, менять детали и наблюдать реакцию ЭБУ.', 'Click on engine components to simulate faults, replace parts, and observe live ECU response.'],
+  ['Нажимайте клавиши на клавиатуре корпуса (', 'Press keys on the hardware keypad ('],
+  ['— навигация,', '— navigation,'],
+  ['— выбор,', '— select,'],
+  ['— назад,', '— back,'],
+  ['— вброс DTC,', '— inject DTC,'],
+  ['— динамика), меняйте параметры и скачивайте готовый профиль', '— dynamics), adjust parameters, and download a ready'],
+  ['для загрузки в реальный прибор.', 'profile to flash into the real hardware.'],
+
   ['🎲 Режим экзамена (скрытая поломка)', '🎲 Exam Mode (Hidden Fault)'],
   ['✨ Капремонт (всё исправно)', '✨ Full Overhaul (All Healthy)'],
   ['⚙️ Схема узлов ДВС (кликните по детали для осмотра)', '⚙️ Engine Cutaway Diagram (click a part to inspect)'],
@@ -109,7 +118,9 @@ const RU_TO_EN_MAP = new Map([
   ['🛑 ABS / ESP', '🛑 ABS / ESP'],
   ['💡 Кузов (BCM)', '💡 Body (BCM)'],
   ['Типовые диагностические запросы к выбранному блоку:', 'Typical diagnostic requests for selected module:'],
-  ['Обмен с выбранным блоком (кликните по строке для разбора):', 'Module traffic (click a line to decode):'],
+  ['Обмен с выбранным блоком (кликните по строке для разбора):', 'Module traffic (click a line to decode):'],  
+  ['Поддерживаются префиксы CAN ID (', 'CAN ID prefixes ('],
+  ['), пробелы и многострочные дампы.', '), spaces, and multi-line dumps are supported.'],
 
   // Вкладка 4: Библиотека профилей
   ['Облачный каталог конфигураций ЭБУ (Формат V2)', 'Cloud ECU Configuration Catalog (Format V2)'],
@@ -170,14 +181,16 @@ let currentLang = localStorage.getItem('ecu_lang') ||
 
 function translateString(str) {
   if (!str) return str;
-  const trimmed = str.trim();
+  const trimmed = str.replace(/\s+/g, ' ').trim();
   if (!trimmed) return str;
+
+  const lead = str.match(/^\s*/)[0];
+  const trail = str.match(/\s*$/)[0];
 
   if (currentLang === 'en') {
     if (RU_TO_EN_MAP.has(trimmed)) {
-      return str.replace(trimmed, RU_TO_EN_MAP.get(trimmed));
+      return lead + RU_TO_EN_MAP.get(trimmed) + trail;
     }
-    // Частичные замены для динамических строк
     return str
       .replace('Активные DTC:', 'Active DTCs:')
       .replace('Активные DTC (', 'Active DTCs (')
@@ -188,7 +201,7 @@ function translateString(str) {
       .replace('кПа', 'kPa');
   } else {
     if (EN_TO_RU_MAP.has(trimmed)) {
-      return str.replace(trimmed, EN_TO_RU_MAP.get(trimmed));
+      return lead + EN_TO_RU_MAP.get(trimmed) + trail;
     }
     return str
       .replace('Active DTCs:', 'Активные DTC:')
