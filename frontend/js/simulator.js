@@ -1,3 +1,104 @@
+// ==========================================
+// МОДУЛЬ АНТИСПАМА И ЗАЩИТЫ КАНАЛОВ (MQTT / USB / UI)
+// ==========================================
+class EcuAntiSpam {
+  constructor() {
+    // 1. Лимитер для исходящих команд пользователя (Guest / Local / USB)
+    this.outTokens = 12;
+    this.outMax = 12;
+    this.outRate = 8; // токенов в секунду
+    this.outLastRefill = performance.now();
+    this.outRecent = new Map(); // cmd -> timestamp
+
+    // 2. Лимитер для входящих команд из интернета на ШЛЮЗЕ (Host -> USB)
+    this.hostTokens = 10;
+    this.hostMax = 10;
+    this.hostRate = 6; // не более 6 команд/сек в реальный UART
+    this.hostLastRefill = performance.now();
+    this.hostLastCmd = '';
+    this.hostLastTime = 0;
+
+    // 3. Очередь схлопывания для ползунков (Throttle)
+    this.pidTimers = new Map();
+  }
+
+  _consume(type) {
+    const now = performance.now();
+    if (type === 'out') {
+      const dt = (now - this.outLastRefill) / 1000;
+      this.outTokens = Math.min(this.outMax, this.outTokens + dt * this.outRate);
+      this.outLastRefill = now;
+      if (this.outTokens >= 1) {
+        this.outTokens -= 1;
+        return true;
+      }
+      return false;
+    } else {
+      const dt = (now - this.hostLastRefill) / 1000;
+      this.hostTokens = Math.min(this.hostMax, this.hostTokens + dt * this.hostRate);
+      this.hostLastRefill = now;
+      if (this.hostTokens >= 1) {
+        this.hostTokens -= 1;
+        return true;
+      }
+      return false;
+    }
+  }
+
+  // Проверка команд от локального пользователя (кнопки, ввод, пульт)
+  allowOutgoing(cmdKey, dedupMs = 250) {
+    const now = performance.now();
+    const last = this.outRecent.get(cmdKey);
+    if (last && (now - last) < dedupMs) {
+      appendBusLog(`[SYS] 🛡️ Антиспам: дубликат "${cmdKey}" заблокирован`, 'dtc');
+      return false;
+    }
+    if (!this._consume('out')) {
+      appendBusLog('[SYS] 🛡️ Антиспам: слишком частая отправка команд (Rate Limit)', 'dtc');
+      return false;
+    }
+    this.outRecent.set(cmdKey, now);
+    if (this.outRecent.size > 50) {
+      for (const [k, t] of this.outRecent.entries()) {
+        if (now - t > 1000) this.outRecent.delete(k);
+      }
+    }
+    return true;
+  }
+
+  // Защита USB-порта на Host-машине от флуда через публичный MQTT
+  allowIncomingHost(cmd) {
+    const now = performance.now();
+    if (cmd === this.hostLastCmd && (now - this.hostLastTime) < 200) {
+      return false; // Молча отбрасываем дубль из сети, чтобы не спамить лог
+    }
+    if (!this._consume('host')) {
+      appendBusLog('[NET] 🛡️ ШЛЮЗ: превышен лимит входящих запросов из сети (флуд отброшен)', 'dtc');
+      return false;
+    }
+    this.hostLastCmd = cmd;
+    this.hostLastTime = now;
+    return true;
+  }
+
+  // Схлопывание частых событий (ползунки PID)
+  throttleAction(key, fn, delayMs = 100) {
+    if (this.pidTimers.has(key)) {
+      clearTimeout(this.pidTimers.get(key));
+    }
+    const timer = setTimeout(() => {
+      this.pidTimers.delete(key);
+      fn();
+    }, delayMs);
+    this.pidTimers.set(key, timer);
+  }
+}
+
+const antiSpam = new EcuAntiSpam();
+
+// ==========================================
+// ОСНОВНАЯ ЛОГИКА СИМУЛЯТОРА ЭБУ
+// ==========================================
 const SIM_PIDS_META = [
   { key: '0x0C', name: 'RPM (Обороты)', unit: 'об/мин', min: 650, max: 6500, step: 10, val: 820 },
   { key: '0x0D', name: 'Скорость', unit: 'км/ч', min: 0, max: 220, step: 1, val: 0 },
@@ -61,13 +162,17 @@ function renderSliders() {
     div.querySelector('input').addEventListener('input', (e) => {
       const v = Number(e.target.value);
       simState.pids[p.key] = v;
-      // При ручном сдвиге ползунка отключаем авто-свип для этого PID
       if (simState.dynamicRules[p.key]) {
         simState.dynamicRules[p.key].mode = 'STATIC';
       }
+      // Текст меняем мгновенно для плавности ползунка
       document.getElementById(`lbl_${p.key}`).textContent = `${v.toFixed(p.step < 1 ? 1 : 0)} ${p.unit}`;
-      renderTftScreen();
-      evaluateTinyMl();
+
+      // А пересчёт экрана, AI и возможную отправку схлопываем раз в 100 мс
+      antiSpam.throttleAction(`slider_${p.key}`, () => {
+        renderTftScreen();
+        evaluateTinyMl();
+      }, 100);
     });
     box.appendChild(div);
   });
@@ -157,6 +262,10 @@ function evaluateTinyMl() {
 }
 
 async function handleHardwareKey(key) {
+  // Защита от спама клавиатурой 4x4 (особенно при загрузке профиля по сети '5'/'A')
+  const cooldown = (key === '5' || key === 'A') ? 400 : 90;
+  if (!antiSpam.allowOutgoing(`KEY_${key}`, cooldown)) return;
+
   const btn = document.querySelector(`.hw-key[data-key="${key}"]`);
   if (btn) {
     btn.classList.add('pressed');
@@ -165,10 +274,10 @@ async function handleHardwareKey(key) {
 
   if (key === '2') { // Вверх
     const maxLen = simState.screenMode === 'SLOTS' ? Math.min(5, simState.slots.length) : 5;
-    simState.cursorIdx = (simState.cursorIdx - 1 + maxLen) % maxLen;
+    if (maxLen > 0) simState.cursorIdx = (simState.cursorIdx - 1 + maxLen) % maxLen;
   } else if (key === '8') { // Вниз
     const maxLen = simState.screenMode === 'SLOTS' ? Math.min(5, simState.slots.length) : 5;
-    simState.cursorIdx = (simState.cursorIdx + 1) % maxLen;
+    if (maxLen > 0) simState.cursorIdx = (simState.cursorIdx + 1) % maxLen;
   } else if (key === '5' || key === 'A') { // Выбор / Вход
     if (simState.screenMode === 'SLOTS') {
       simState.activeSlotIdx = simState.cursorIdx;
@@ -209,8 +318,10 @@ async function handleHardwareKey(key) {
 // Обработка кнопок пульта LoRa вокруг OLED
 document.querySelectorAll('.hw-rf-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    simState.loraCount++;
     const act = btn.dataset.rf;
+    if (!antiSpam.allowOutgoing(`RF_${act}`, 250)) return;
+
+    simState.loraCount++;
     if (act === 'dtc_inject') {
       simState.lastLoraTag = '02:03';
       if (!simState.dtcs.includes('P0301')) simState.dtcs.push('P0301');
@@ -232,6 +343,7 @@ document.querySelectorAll('.hw-key').forEach(btn => {
 
 window.addEventListener('keydown', (e) => {
   if (!document.getElementById('tab-simulator').classList.contains('active')) return;
+  if (e.repeat) return; // Блокируем спам при зажатии клавиши на клавиатуре ПК
   const map = { ArrowUp: '2', ArrowDown: '8', ArrowLeft: '4', ArrowRight: '6', Enter: '5', Escape: 'B' };
   if (map[e.key]) {
     e.preventDefault();
@@ -241,6 +353,7 @@ window.addEventListener('keydown', (e) => {
 
 // Квест: имитация поломки
 document.getElementById('btnSimScenario').addEventListener('click', () => {
+  if (!antiSpam.allowOutgoing('QUEST_SCENARIO', 500)) return;
   simState.pids['0x06'] = 24.5; // Завышенная топливная коррекция STFT
   simState.pids['0x0C'] = 960;
   simState.dtcs = ['P0171'];
@@ -251,13 +364,14 @@ document.getElementById('btnSimScenario').addEventListener('click', () => {
 
 // Экспорт текущей настройки стенда в JSON формата V2 для ECU Emulator Studio
 document.getElementById('btnExportSimJson').addEventListener('click', () => {
+  if (!antiSpam.allowOutgoing('EXPORT_JSON', 1000)) return;
   const curSlot = simState.slots[simState.activeSlotIdx] || { makeCode: 2, make: 'Ford', model: 'Custom' };
   const s01 = {};
   SIM_PIDS_META.forEach(p => {
     s01[p.key] = { value: Number(simState.pids[p.key]), mode: 'STATIC' };
   });
 
-    const exportObj = {
+  const exportObj = {
     format: 'ECU_EMULATOR_PROFILE_V2',
     meta: { makeCode: curSlot.makeCode || 2, make: curSlot.make || 'Custom', model: curSlot.model || 'WebSim' },
     vin: simState.rawProfile?.vin || 'XTA21900001234567',
@@ -301,7 +415,6 @@ function appendBusLog(text, type = 'auto') {
   const logEl = document.getElementById('canBusLog');
   if (!logEl) return;
 
-  // Проверяем, находится ли пользователь в самом низу лога (с допуском 24px)
   const isAtBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight <= 24;
 
   const row = document.createElement('div');
@@ -315,12 +428,10 @@ function appendBusLog(text, type = 'auto') {
 
   logEl.appendChild(row);
 
-  // Увеличим буфер до 250 строк, чтобы было удобнее листать историю
   while (logEl.children.length > 250) {
     logEl.removeChild(logEl.firstChild);
   }
 
-  // Прокручиваем вниз только если пользователь не отмотал историю вверх
   if (isAtBottom) {
     logEl.scrollTop = logEl.scrollHeight;
   }
@@ -354,11 +465,16 @@ function executeBusCommand(rawCmd) {
   const cmd = rawCmd.trim().toUpperCase();
   if (!cmd) return;
 
+  // ГЛАВНЫЙ ФИЛЬТР АНТИСПАМА ДЛЯ ВСЕХ КОМАНД ШИНЫ (MQTT, USB и локальных)
+  if (!antiSpam.allowOutgoing(`BUS_${cmd}`, 250)) {
+    return;
+  }
+
   if (remoteBridge.mode === 'guest' && remoteBridge.client?.connected) {
-  const ts = new Date().toISOString().slice(11, 22);
-  remoteBridge.client.publish(`${remoteBridge.baseTopic}/cmd`, cmd);
-  appendBusLog(`[${ts}] ME  > ${cmd}`, 'hw-tx');
-  return;
+    const ts = new Date().toISOString().slice(11, 22);
+    remoteBridge.client.publish(`${remoteBridge.baseTopic}/cmd`, cmd);
+    appendBusLog(`[${ts}] ME  > ${cmd}`, 'hw-tx');
+    return;
   }
 
   // Если подключено реальное железо по USB — шлём команду напрямую в UART
@@ -395,7 +511,7 @@ function executeBusCommand(rawCmd) {
   const pid = bytes[1] || '00';
   const reqPad = [toHexByte(bytes.length), ...bytes, ...Array(Math.max(0, 7 - bytes.length)).fill('00')].slice(0, 8).join(' ');
 
-  // Service 01: Текущие данные
+    // Service 01: Текущие данные
   if (service === '01') {
     let dataBytes = null;
     if (pid === '00') dataBytes = ['BE', '3F', 'A8', '13'];
@@ -537,7 +653,6 @@ async function toggleSerialConnection() {
     return;
   }
 
-  // Если уже подключено — корректно закрываем порт
   if (serialBridge.isConnected) {
     await disconnectSerial();
     return;
@@ -557,7 +672,6 @@ async function toggleSerialConnection() {
     appendBusLog(`[USB] ✅ Порт открыт (${baudRate} бод). Виртуальный авто-опрос приостановлен, включён режим прямого обмена с MCU.`, 'elm');
     pulseLed('led-pwr', 500);
 
-    // Запускаем фоновый цикл чтения входящего потока из UART
     readSerialLoop();
   } catch (err) {
     if (err.name !== 'NotFoundError') {
@@ -602,9 +716,8 @@ async function readSerialLoop() {
           pulseLed('led-can', 80);
           serialBridge.rxBuffer += decoder.decode(value, { stream: true });
 
-          // Разбиваем поток по строкам (\n или \r) или приглашению ELM327 ('>')
           const lines = serialBridge.rxBuffer.split(/\r?\n/);
-          serialBridge.rxBuffer = lines.pop(); // остаток неполной строки оставляем в буфере
+          serialBridge.rxBuffer = lines.pop();
 
           for (const rawLine of lines) {
             const cleanLine = rawLine.replace(/>/g, '').trim();
@@ -648,7 +761,6 @@ async function sendSerialCommand(cmdText) {
   }
 }
 
-// Обработчик физического отключения кабеля USB
 if ('serial' in navigator) {
   navigator.serial.addEventListener('disconnect', (e) => {
     if (serialBridge.port === e.target) {
@@ -666,10 +778,8 @@ document.getElementById('btnSerialConnect')?.addEventListener('click', toggleSer
 const remoteBridge = {
   client: null,
   mode: 'off', // 'off' | 'guest' | 'host'
-  // Уникальный префикс топиков для вашего проекта (можно поменять на свой секретный ключ)
   baseTopic: 'ecu_emulator_lab/krasnodar_stand_9482',
   brokerUrl: 'wss://broker.emqx.io:8084/mqtt',
-  // Белый список безопасных команд от гостей из интернета
   allowedRegex: /^(AT[A-Z0-9]{1,4}|0[1349](\s?[0-9A-F]{2}){0,2})$/
 };
 
@@ -681,14 +791,13 @@ function startMqttBridge(targetMode) {
 
   stopMqttBridge();
 
-  const clientId = 'ecu_web_' + Math.random().toString(16).slice(2, 10);
+    const clientId = 'ecu_web_' + Math.random().toString(16).slice(2, 10);
   const options = {
     clientId,
     clean: true,
     connectTimeout: 5000
   };
 
-  // Если мы Host (раздаём USB) — настраиваем Last Will, чтобы при закрытии вкладки статус сразу стал offline
   if (targetMode === 'host') {
     options.will = {
       topic: `${remoteBridge.baseTopic}/status`,
@@ -728,11 +837,15 @@ function startMqttBridge(targetMode) {
       return;
     }
 
-    // 2. Host получил команду от удалённого гостя -> проверяем и шлём в USB
+    // 2. Host получил команду от удалённого гостя -> проверяем формат И АНТИСПАМ -> шлём в USB
     if (topic === `${remoteBridge.baseTopic}/cmd` && remoteBridge.mode === 'host') {
       const upper = text.toUpperCase();
       if (!remoteBridge.allowedRegex.test(upper)) {
         appendBusLog(`[NET] 🛡️ Заблокирована неразрешённая команда гостя: "${upper}"`, 'dtc');
+        return;
+      }
+      // ЗАЩИТА UART ОТ ВНЕШНЕГО ФЛУДА ЧЕРЕЗ БРОКЕР
+      if (!antiSpam.allowIncomingHost(upper)) {
         return;
       }
       if (serialBridge.isConnected) {
@@ -776,8 +889,8 @@ function updateRemoteUi(connected) {
   }
 }
 
-// Кнопка подключения для посетителя сайта
 document.getElementById('btnRemoteConnect')?.addEventListener('click', () => {
+  if (!antiSpam.allowOutgoing('MQTT_TOGGLE', 600)) return;
   if (remoteBridge.mode === 'guest') {
     stopMqttBridge();
     appendBusLog('[NET] 🔌 Отключено от удалённого стенда. Активен локальный эмулятор.', 'elm');
@@ -790,7 +903,6 @@ document.getElementById('btnRemoteConnect')?.addEventListener('click', () => {
   }
 });
 
-// Чекбокс "Раздавать USB в сеть" (появляется, когда вы подключили свою плату по USB)
 document.getElementById('chkShareUsb')?.addEventListener('change', (e) => {
   if (e.target.checked && serialBridge.isConnected) {
     startMqttBridge('host');
