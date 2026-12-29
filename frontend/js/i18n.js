@@ -54,6 +54,13 @@ const RU_TO_EN_MAP = new Map([
   ['Дросс.:', 'Thr.:'],
   ['Скор.:', 'Speed:'],
   ['Обороты:', 'RPM:'],
+  ['115200 бод', '115200 baud'],
+  ['500000 бод', '500000 baud'],
+  ['921600 бод', '921600 baud'],
+  ['38400 бод (HC-06)', '38400 baud (HC-06)'],
+  ['9600 бод', '9600 baud'],
+  ['03 (Чтение DTC)', '03 (Read DTCs)'],
+  ['04 (Сброс DTC)', '04 (Clear DTCs)'],
 
   // Вкладка 2: Виртуальный гараж
   ['🔧 Интерактивный гараж и физическая модель ДВС', '🔧 Interactive Garage & Engine Physics Model'],
@@ -210,6 +217,7 @@ function translateDomTree(rootNode) {
 }
 
 function applyTranslations() {
+  window.currentLang = currentLang;
   document.documentElement.lang = currentLang;
 
   // Переводим весь текстовый DOM
@@ -230,6 +238,7 @@ function applyTranslations() {
 }
 
 function initI18n() {
+  window.currentLang = currentLang;
   const toggleBtn = document.getElementById('btnLangToggle');
   toggleBtn?.addEventListener('click', () => {
     currentLang = currentLang === 'ru' ? 'en' : 'ru';

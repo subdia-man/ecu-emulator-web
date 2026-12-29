@@ -107,8 +107,11 @@ function createScopeInstance(mountId, titleText, defaultActiveKeys) {
 
   pauseBtn.addEventListener('click', () => {
     scopeState.paused = !scopeState.paused;
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
     document.querySelectorAll('.scope-pause-btn').forEach((b) => {
-      b.textContent = scopeState.paused ? '▶ Старт' : '⏸ Пауза';
+      b.textContent = scopeState.paused
+        ? (isEn ? '▶ Start' : '▶ Старт')
+        : (isEn ? '⏸ Pause' : '⏸ Пауза');
       b.classList.toggle('btn-warn', scopeState.paused);
     });
   });
@@ -189,7 +192,15 @@ function drawScopeInstance(inst) {
     const lastVal = data[data.length - 1];
     if (inst.chipRefs[ch.key]) {
       const decimals = ch.key === 'O2_V' ? 2 : (ch.key === '0x06' ? 1 : 0);
-      inst.chipRefs[ch.key].textContent = `${lastVal.toFixed(decimals)}${ch.unit}`;
+      const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+      let unitStr = ch.unit;
+      if (isEn) {
+        if (unitStr === 'об/м') unitStr = ' rpm';
+        else if (unitStr === 'кПа') unitStr = ' kPa';
+        else if (unitStr === 'В') unitStr = ' V';
+        else if (unitStr === 'км/ч') unitStr = ' km/h';
+      }
+      inst.chipRefs[ch.key].textContent = `${lastVal.toFixed(decimals)}${unitStr}`;
     }
 
     if (!inst.activeSet.has(ch.key) || data.length < 2) return;

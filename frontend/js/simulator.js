@@ -130,7 +130,8 @@ const SIM_PIDS_META = [
 ];
 
 function getLocalizedUnit(unit) {
-  if (typeof currentLang !== 'undefined' && currentLang === 'en') {
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  if (isEn) {
     if (unit === 'об/мин') return 'rpm';
     if (unit === 'км/ч') return 'km/h';
     if (unit === 'кПа') return 'kPa';
@@ -266,33 +267,49 @@ function evaluateTinyMl() {
   const verdictEl = document.getElementById('aiVerdict');
   const confEl = document.getElementById('aiConfidence');
   const dtcEl = document.getElementById('aiDtcRow');
+  if (!verdictEl || !confEl || !dtcEl) return;
 
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
   const ect = simState.pids['0x05'];
   const stft = simState.pids['0x06'];
   const fuel = simState.pids['0x0A'];
 
-  dtcEl.textContent = simState.dtcs.length > 0
-    ? `Активные DTC (${simState.dtcs.length}): ${simState.dtcs.join(', ')}`
-    : 'Активные DTC: нет';
+  if (simState.dtcs.length > 0) {
+    dtcEl.textContent = isEn
+      ? `Active DTCs (${simState.dtcs.length}): ${simState.dtcs.join(', ')}`
+      : `Активные DTC (${simState.dtcs.length}): ${simState.dtcs.join(', ')}`;
+  } else {
+    dtcEl.textContent = isEn ? 'Active DTCs: none' : 'Активные DTC: нет';
+  }
 
   if (ect >= 108) {
-    verdictEl.textContent = '🔥 Обнаружен перегрев двигателя (ECT > 108 °C)';
+    verdictEl.textContent = isEn
+      ? '🔥 Engine overheating detected (ECT > 108 °C)'
+      : '🔥 Обнаружен перегрев двигателя (ECT > 108 °C)';
     confEl.textContent = '99.1%';
     confEl.className = 'pill danger';
   } else if (stft >= 18) {
-    verdictEl.textContent = '⚠️ Бедная смесь / Подсос воздуха во впуске (STFT > +18%)';
+    verdictEl.textContent = isEn
+      ? '⚠️ Lean mixture / Intake vacuum leak (STFT > +18%)'
+      : '⚠️ Бедная смесь / Подсос воздуха во впуске (STFT > +18%)';
     confEl.textContent = '96.8%';
     confEl.className = 'pill danger';
   } else if (fuel <= 230) {
-    verdictEl.textContent = '⚠️ Низкое давление в топливной рампе (< 230 кПа)';
+    verdictEl.textContent = isEn
+      ? '⚠️ Low fuel rail pressure (< 230 kPa)'
+      : '⚠️ Низкое давление в топливной рампе (< 230 кПа)';
     confEl.textContent = '94.5%';
     confEl.className = 'pill danger';
   } else if (simState.dtcs.includes('P0301')) {
-    verdictEl.textContent = '⚠️ Пропуски воспламенения в 1-м цилиндре (P0301)';
+    verdictEl.textContent = isEn
+      ? '⚠️ Cylinder 1 misfire detected (P0301)'
+      : '⚠️ Пропуски воспламенения в 1-м цилиндре (P0301)';
     confEl.textContent = '97.9%';
     confEl.className = 'pill danger';
   } else {
-    verdictEl.textContent = '✅ Двигатель работает в штатном режиме';
+    verdictEl.textContent = isEn
+      ? '✅ Engine operating normally'
+      : '✅ Двигатель работает в штатном режиме';
     confEl.textContent = '98.7%';
     confEl.className = 'pill ok';
   }
@@ -615,10 +632,19 @@ function executeBusCommand(rawCmd) {
 }
 
 // Инициализация кнопок управления монитором
-document.getElementById('btnBusPause')?.addEventListener('click', (e) => {
+function updateBusPauseBtnUi() {
+  const btn = document.getElementById('btnBusPause');
+  if (!btn) return;
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  btn.textContent = busMonitor.paused
+    ? (isEn ? '▶ Start' : '▶ Старт')
+    : (isEn ? '⏸ Pause' : '⏸ Пауза');
+  btn.classList.toggle('btn-warn', busMonitor.paused);
+}
+
+document.getElementById('btnBusPause')?.addEventListener('click', () => {
   busMonitor.paused = !busMonitor.paused;
-  e.target.textContent = busMonitor.paused ? '▶ Старт' : '⏸ Пауза';
-  e.target.classList.toggle('btn-warn', busMonitor.paused);
+  updateBusPauseBtnUi();
 });
 
 document.getElementById('btnBusClear')?.addEventListener('click', () => {
@@ -680,7 +706,10 @@ function updateSerialUi(connected) {
   const btn = document.getElementById('btnSerialConnect');
   const baudSelect = document.getElementById('serialBaud');
   if (btn) {
-    btn.textContent = connected ? '🟢 USB Подключен' : '🔌 Подключить USB';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+    btn.textContent = connected
+      ? (isEn ? '🟢 USB Connected' : '🟢 USB Подключен')
+      : (isEn ? '🔌 Connect USB' : '🔌 Подключить USB');
     btn.classList.toggle('connected', connected);
   }
   if (baudSelect) {
@@ -933,10 +962,12 @@ function stopMqttBridge() {
 
 function updateRemoteUi(connected) {
   const btn = document.getElementById('btnRemoteConnect');
-  if (btn) {
-    btn.textContent = connected ? '🟣 Стенд подключен' : '🌐 Удалённый стенд';
-    btn.classList.toggle('connected', connected);
-  }
+  if (!btn) return;
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  btn.textContent = connected
+    ? (isEn ? '🟣 Bench Connected' : '🟣 Стенд подключен')
+    : (isEn ? '🌐 Remote Bench' : '🌐 Удалённый стенд');
+  btn.classList.toggle('connected', connected);
 }
 
 document.getElementById('btnRemoteConnect')?.addEventListener('click', () => {
@@ -1001,4 +1032,7 @@ window.addEventListener('langChanged', () => {
   if (typeof renderSliders === 'function') renderSliders();
   if (typeof renderTftScreen === 'function') renderTftScreen();
   if (typeof evaluateTinyMl === 'function') evaluateTinyMl();
+  if (typeof updateBusPauseBtnUi === 'function') updateBusPauseBtnUi();
+  if (typeof updateRemoteUi === 'function') updateRemoteUi(remoteBridge.mode === 'guest');
+  if (typeof updateSerialUi === 'function') updateSerialUi(serialBridge.isConnected);
 });
