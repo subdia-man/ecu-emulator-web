@@ -26,7 +26,9 @@
 }
 
 .svg-node rect {
-  transition: stroke 0.2s, fill 0.2s;
+  transition:
+    stroke 0.2s,
+    fill 0.2s;
 }
 
 .svg-node:hover rect {
@@ -85,7 +87,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   padding: 10px 12px;
-  font-family: 'Consolas', 'Courier New', monospace;
+  font-family: "Consolas", "Courier New", monospace;
   font-size: 13px;
   resize: vertical;
   box-sizing: border-box;
@@ -336,7 +338,10 @@
   padding: 6px 2px;
   color: #e2e8f0;
   cursor: pointer;
-  transition: transform 0.12s, border-color 0.15s, opacity 0.15s;
+  transition:
+    transform 0.12s,
+    border-color 0.15s,
+    opacity 0.15s;
 }
 
 .obd-pin-btn:hover {
@@ -367,10 +372,18 @@
 }
 
 /* Цветовая маркировка пинов по стандарту */
-.obd-pin-btn.grp-can { border-bottom: 3px solid #38bdf8; }
-.obd-pin-btn.grp-kline { border-bottom: 3px solid #a855f7; }
-.obd-pin-btn.grp-power { border-bottom: 3px solid #ef4444; }
-.obd-pin-btn.grp-j1850 { border-bottom: 3px solid #f59e0b; }
+.obd-pin-btn.grp-can {
+  border-bottom: 3px solid #38bdf8;
+}
+.obd-pin-btn.grp-kline {
+  border-bottom: 3px solid #a855f7;
+}
+.obd-pin-btn.grp-power {
+  border-bottom: 3px solid #ef4444;
+}
+.obd-pin-btn.grp-j1850 {
+  border-bottom: 3px solid #f59e0b;
+}
 
 .obd-pin-inspector {
   background: rgba(15, 23, 42, 0.85);
@@ -387,4 +400,119 @@
   padding: 4px 8px;
   border-radius: 5px;
   display: inline-block;
+}
+
+/* ==========================================
+   СТИЛИ МНОГОКАНАЛЬНОГО ОСЦИЛЛОГРАФА
+   ========================================== */
+.scope-card {
+  margin-top: 14px;
+}
+
+.scope-channels-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.scope-ch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #131b29;
+  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.scope-ch-chip .ch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ch-color);
+  opacity: 0.35;
+}
+
+.scope-ch-chip.active {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: var(--ch-color);
+}
+
+.scope-ch-chip.active .ch-dot {
+  opacity: 1;
+  box-shadow: 0 0 6px var(--ch-color);
+}
+
+.scope-canvas-wrap {
+  background: #070b12;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.scope-canvas-wrap canvas {
+  width: 100%;
+  height: 165px;
+  display: block;
+}
+
+/* ==========================================
+   ВЫРАВНИВАНИЕ ВЫСОТЫ КОЛОНОК (СТЕНД И ГАРАЖ)
+   ========================================== */
+.sim-workspace,
+.garage-layout {
+  align-items: stretch;
+}
+
+.device-stage,
+.telemetry-panel,
+.garage-stage,
+.garage-inspector {
+  display: flex;
+  flex-direction: column;
+}
+
+/* На стенде: растягиваем последнюю карточку (Монитор шины) строго до низа осциллографа */
+.telemetry-panel > .card:last-child {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.telemetry-panel > .card:last-child .bus-log {
+  flex: 1 1 0;
+  height: 0; /* Запрещаем контенту раздувать колонку */
+  min-height: 240px; /* Но не меньше 240px на узких экранах */
+  max-height: none; /* Снимаем лимит 600px, высота управляется левой колонкой */
+  resize: none;
+}
+
+/* В гараже: растягиваем осциллограф до низа карточки с SVG-двигателем */
+#garageScopeMount {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#garageScopeMount .scope-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#garageScopeMount .scope-canvas-wrap {
+  flex: 1;
+  display: flex;
+}
+
+#garageScopeMount .scope-canvas-wrap canvas {
+  height: 100%;
+  min-height: 165px;
 }

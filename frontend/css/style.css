@@ -601,10 +601,9 @@ button, .upload-label {
 
 .bus-log {
   height: 220px;          /* Фиксированная начальная высота окна */
-  min-height: 120px;      /* Минимальный предел при сжатии */
-  max-height: 600px;      /* Максимальный предел при растягивании */
+  min-height: 245px;      /* Минимальный предел при сжатии */
   overflow-y: auto;       /* Внутренняя вертикальная прокрутка */
-  resize: vertical;       /* Уголок внизу справа для ручного растягивания высоты */
+  flex: 1;
   
   font-family: 'Consolas', 'Courier New', monospace;
   font-size: 11px;        /* Компактный шрифт для логов */
