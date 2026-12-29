@@ -155,11 +155,16 @@ function updateGarageVisuals() {
       const el = document.getElementById(id);
       if (el) el.textContent = txt;
     };
-    setTxt('gLiveRpm', `${Math.round(simState.pids['0x0C'])} об/мин`);
+
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+    const rpmUnit = isEn ? 'rpm' : 'об/мин';
+    const kpaUnit = isEn ? 'kPa' : 'кПа';
+
+    setTxt('gLiveRpm', `${Math.round(simState.pids['0x0C'])} ${rpmUnit}`);
     const stft = simState.pids['0x06'];
     setTxt('gLiveStft', `${stft > 0 ? '+' : ''}${stft.toFixed(1)} %`);
-    setTxt('gLiveMap', `${Math.round(simState.pids['0x0B'])} кПа`);
-    setTxt('gLiveFuel', `${Math.round(simState.pids['0x0A'])} кПа`);
+    setTxt('gLiveMap', `${Math.round(simState.pids['0x0B'])} ${kpaUnit}`);
+    setTxt('gLiveFuel', `${Math.round(simState.pids['0x0A'])} ${kpaUnit}`);
     setTxt('gLiveEct', `${Math.round(simState.pids['0x05'])} °C`);
     setTxt('svgTempLabel', `ECT: ${Math.round(simState.pids['0x05'])} °C`);
   }
@@ -250,6 +255,12 @@ function initGarage() {
       updateGarageVisuals();
     });
   });
+
+window.addEventListener('langChanged', () => {
+  if (typeof updateGarageVisuals === 'function') {
+    updateGarageVisuals();
+  }
+});
 
   // Кнопка замены детали (Ремонт)
   document.getElementById('btnReplacePart')?.addEventListener('click', () => {

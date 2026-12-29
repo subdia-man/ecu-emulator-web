@@ -129,6 +129,16 @@ const SIM_PIDS_META = [
   { key: '0x11', name: 'Дроссель', unit: '%', min: 0, max: 100, step: 0.5, val: 12.2 }
 ];
 
+function getLocalizedUnit(unit) {
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  if (isEn) {
+    if (unit === 'об/мин') return 'rpm';
+    if (unit === 'км/ч') return 'km/h';
+    if (unit === 'кПа') return 'kPa';
+  }
+  return unit;
+}
+
 const simState = {
   screenMode: 'SLOTS', // 'SLOTS' | 'DETAILS'
   slots: [],
@@ -174,7 +184,7 @@ function renderSliders() {
     div.innerHTML = `
       <label>
         <span>${p.name}</span>
-        <strong id="lbl_${p.key}">${Number(val).toFixed(p.step < 1 ? 1 : 0)} ${p.unit}</strong>
+        <strong id="lbl_${p.key}">${Number(val).toFixed(p.step < 1 ? 1 : 0)} ${getLocalizedUnit(p.unit)}</strong>
       </label>
       <input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${val}" data-pid="${p.key}" />
     `;
@@ -185,7 +195,7 @@ function renderSliders() {
         simState.dynamicRules[p.key].mode = 'STATIC';
       }
       // Текст меняем мгновенно для плавности ползунка
-      document.getElementById(`lbl_${p.key}`).textContent = `${v.toFixed(p.step < 1 ? 1 : 0)} ${p.unit}`;
+      document.getElementById(`lbl_${p.key}`).textContent = `${v.toFixed(p.step < 1 ? 1 : 0)} ${getLocalizedUnit(p.unit)}`;
 
       // А пересчёт экрана, AI и возможную отправку схлопываем раз в 100 мс
       antiSpam.throttleAction(`slider_${p.key}`, () => {
@@ -246,7 +256,7 @@ function renderTftScreen() {
       const val = Number(simState.pids[p.key]).toFixed(p.step < 1 ? 1 : 0);
       row.innerHTML = `
         <span>${p.key} ${p.name.split(' ')[0]}</span>
-        <span>${val} ${p.unit}</span>
+        <span>${val} ${getLocalizedUnit(p.unit)}</span>
       `;
       bodyEl.appendChild(row);
     });
@@ -257,33 +267,49 @@ function evaluateTinyMl() {
   const verdictEl = document.getElementById('aiVerdict');
   const confEl = document.getElementById('aiConfidence');
   const dtcEl = document.getElementById('aiDtcRow');
+  if (!verdictEl || !confEl || !dtcEl) return;
 
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
   const ect = simState.pids['0x05'];
   const stft = simState.pids['0x06'];
   const fuel = simState.pids['0x0A'];
 
-  dtcEl.textContent = simState.dtcs.length > 0
-    ? `Активные DTC (${simState.dtcs.length}): ${simState.dtcs.join(', ')}`
-    : 'Активные DTC: нет';
+  if (simState.dtcs.length > 0) {
+    dtcEl.textContent = isEn
+      ? `Active DTCs (${simState.dtcs.length}): ${simState.dtcs.join(', ')}`
+      : `Активные DTC (${simState.dtcs.length}): ${simState.dtcs.join(', ')}`;
+  } else {
+    dtcEl.textContent = isEn ? 'Active DTCs: none' : 'Активные DTC: нет';
+  }
 
   if (ect >= 108) {
-    verdictEl.textContent = '🔥 Обнаружен перегрев двигателя (ECT > 108 °C)';
+    verdictEl.textContent = isEn
+      ? '🔥 Engine overheating detected (ECT > 108 °C)'
+      : '🔥 Обнаружен перегрев двигателя (ECT > 108 °C)';
     confEl.textContent = '99.1%';
     confEl.className = 'pill danger';
   } else if (stft >= 18) {
-    verdictEl.textContent = '⚠️ Бедная смесь / Подсос воздуха во впуске (STFT > +18%)';
+    verdictEl.textContent = isEn
+      ? '⚠️ Lean mixture / Intake vacuum leak (STFT > +18%)'
+      : '⚠️ Бедная смесь / Подсос воздуха во впуске (STFT > +18%)';
     confEl.textContent = '96.8%';
     confEl.className = 'pill danger';
   } else if (fuel <= 230) {
-    verdictEl.textContent = '⚠️ Низкое давление в топливной рампе (< 230 кПа)';
+    verdictEl.textContent = isEn
+      ? '⚠️ Low fuel rail pressure (< 230 kPa)'
+      : '⚠️ Низкое давление в топливной рампе (< 230 кПа)';
     confEl.textContent = '94.5%';
     confEl.className = 'pill danger';
   } else if (simState.dtcs.includes('P0301')) {
-    verdictEl.textContent = '⚠️ Пропуски воспламенения в 1-м цилиндре (P0301)';
+    verdictEl.textContent = isEn
+      ? '⚠️ Cylinder 1 misfire detected (P0301)'
+      : '⚠️ Пропуски воспламенения в 1-м цилиндре (P0301)';
     confEl.textContent = '97.9%';
     confEl.className = 'pill danger';
   } else {
-    verdictEl.textContent = '✅ Двигатель работает в штатном режиме';
+    verdictEl.textContent = isEn
+      ? '✅ Engine operating normally'
+      : '✅ Двигатель работает в штатном режиме';
     confEl.textContent = '98.7%';
     confEl.className = 'pill ok';
   }
@@ -439,16 +465,59 @@ const busMonitor = {
   filter: 'all' // 'all' | 'manual' | 'dtc'
 };
 
+const BUS_LOG_EN_REPLACEMENTS = [
+  ['Подключено к облачному брокеру стенда. Ожидание статуса платы...', 'Connected to cloud bench broker. Waiting for board status...'],
+  ['Реальный стенд ОНЛАЙН! Ваши команды передаются на физическое железо.', 'Physical bench is ONLINE! Your commands are forwarded to real hardware.'],
+  ['Физический стенд сейчас ОФЛАЙН. Отключитесь или используйте локальный эмулятор.', 'Physical bench is OFFLINE. Disconnect or use the local emulator.'],
+  ['Отключено от удалённого стенда. Активен локальный эмулятор.', 'Disconnected from remote bench. Local emulator active.'],
+  ['Режим ШЛЮЗА активен: ваш USB-стенд доступен из интернета!', 'GATEWAY mode active: your USB bench is accessible online!'],
+  ['Трансляция USB в сеть остановлена.', 'USB network sharing stopped.'],
+  ['Сначала отключите локальный USB-порт.', 'Disconnect local USB port first.'],
+  ['Библиотека MQTT.js не загружена.', 'MQTT.js library is not loaded.'],
+  ['Ошибка сети:', 'Network error:'],
+  ['Заблокирована неразрешённая команда гостя:', 'Blocked unauthorized guest command:'],
+  ['транзит в USB', 'forwarding to USB'],
+  ['Ваш браузер не поддерживает Web Serial API. Используйте Chrome, Edge или Яндекс.Браузер по HTTPS / localhost.', 'Your browser does not support Web Serial API. Use Chrome, Edge, or Yandex Browser over HTTPS / localhost.'],
+  ['Порт открыт (', 'Port opened ('],
+  ['бод). Виртуальный авто-опрос приостановлен, включён режим прямого обмена с MCU.', 'baud). Virtual auto-polling paused, direct MCU exchange enabled.'],
+  ['Ошибка открытия порта:', 'Port open error:'],
+  ['Соединение разорвано. Возврат к программной эмуляции.', 'Connection closed. Reverted to software emulation.'],
+  ['Сбой чтения порта:', 'Port read error:'],
+  ['Ошибка отправки:', 'Send error:'],
+  ['USB-устройство физически отключено!', 'USB device physically disconnected!'],
+  ['неверный формат (ожидается HEX или AT)', 'invalid format (expected HEX or AT)'],
+  ['Ошибок нет', 'No DTCs'],
+  ['DTC очищены', 'DTCs cleared'],
+  ['Антиспам: дубликат', 'AntiSpam: duplicate'],
+  ['заблокирован', 'blocked'],
+  ['Антиспам: слишком частая отправка команд (Rate Limit)', 'AntiSpam: command rate limit exceeded'],
+  ['ШЛЮЗ: превышен лимит входящих запросов из сети (флуд отброшен)', 'GATEWAY: incoming network rate limit exceeded (flood dropped)'],
+  ['Внесена неисправность:', 'Fault injected:'],
+  ['код', 'code'],
+  ['заменён на новый.', 'replaced with a new part.'],
+  ['Узел', 'Component']
+];
+
 function appendBusLog(text, type = 'auto') {
   const logEl = document.getElementById('canBusLog');
   if (!logEl) return;
+
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  let displayStr = text;
+  if (isEn) {
+    for (const [ruPart, enPart] of BUS_LOG_EN_REPLACEMENTS) {
+      if (displayStr.includes(ruPart)) {
+        displayStr = displayStr.replace(ruPart, enPart);
+      }
+    }
+  }
 
   const isAtBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight <= 24;
 
   const row = document.createElement('div');
   row.className = `log-line ${type}`;
   row.dataset.type = type;
-  row.textContent = text;
+  row.textContent = displayStr;
 
   if (busMonitor.filter !== 'all' && busMonitor.filter !== type) {
     row.style.display = 'none';
@@ -606,10 +675,19 @@ function executeBusCommand(rawCmd) {
 }
 
 // Инициализация кнопок управления монитором
-document.getElementById('btnBusPause')?.addEventListener('click', (e) => {
+function updateBusPauseBtnUi() {
+  const btn = document.getElementById('btnBusPause');
+  if (!btn) return;
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  btn.textContent = busMonitor.paused
+    ? (isEn ? '▶ Start' : '▶ Старт')
+    : (isEn ? '⏸ Pause' : '⏸ Пауза');
+  btn.classList.toggle('btn-warn', busMonitor.paused);
+}
+
+document.getElementById('btnBusPause')?.addEventListener('click', () => {
   busMonitor.paused = !busMonitor.paused;
-  e.target.textContent = busMonitor.paused ? '▶ Старт' : '⏸ Пауза';
-  e.target.classList.toggle('btn-warn', busMonitor.paused);
+  updateBusPauseBtnUi();
 });
 
 document.getElementById('btnBusClear')?.addEventListener('click', () => {
@@ -671,7 +749,10 @@ function updateSerialUi(connected) {
   const btn = document.getElementById('btnSerialConnect');
   const baudSelect = document.getElementById('serialBaud');
   if (btn) {
-    btn.textContent = connected ? '🟢 USB Подключен' : '🔌 Подключить USB';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+    btn.textContent = connected
+      ? (isEn ? '🟢 USB Connected' : '🟢 USB Подключен')
+      : (isEn ? '🔌 Connect USB' : '🔌 Подключить USB');
     btn.classList.toggle('connected', connected);
   }
   if (baudSelect) {
@@ -924,10 +1005,12 @@ function stopMqttBridge() {
 
 function updateRemoteUi(connected) {
   const btn = document.getElementById('btnRemoteConnect');
-  if (btn) {
-    btn.textContent = connected ? '🟣 Стенд подключен' : '🌐 Удалённый стенд';
-    btn.classList.toggle('connected', connected);
-  }
+  if (!btn) return;
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  btn.textContent = connected
+    ? (isEn ? '🟣 Bench Connected' : '🟣 Стенд подключен')
+    : (isEn ? '🌐 Remote Bench' : '🌐 Удалённый стенд');
+  btn.classList.toggle('connected', connected);
 }
 
 document.getElementById('btnRemoteConnect')?.addEventListener('click', () => {
@@ -966,7 +1049,7 @@ setInterval(() => {
         const k = rule.mode === 'WAVE' ? (0.5 - 0.5 * Math.cos(phase * Math.PI * 2)) : phase;
         simState.pids[p.key] = rule.min + (rule.max - rule.min) * k;
         const lbl = document.getElementById(`lbl_${p.key}`);
-        if (lbl) lbl.textContent = `${simState.pids[p.key].toFixed(p.step < 1 ? 1 : 0)} ${p.unit}`;
+        if (lbl) lbl.textContent = `${simState.pids[p.key].toFixed(p.step < 1 ? 1 : 0)} ${getLocalizedUnit(p.unit)}`;
         changed = true;
       }
     });
@@ -987,3 +1070,12 @@ setInterval(() => {
     pulseLed('led-can', 80);
   }
 }, 350);
+
+window.addEventListener('langChanged', () => {
+  if (typeof renderSliders === 'function') renderSliders();
+  if (typeof renderTftScreen === 'function') renderTftScreen();
+  if (typeof evaluateTinyMl === 'function') evaluateTinyMl();
+  if (typeof updateBusPauseBtnUi === 'function') updateBusPauseBtnUi();
+  if (typeof updateRemoteUi === 'function') updateRemoteUi(remoteBridge.mode === 'guest');
+  if (typeof updateSerialUi === 'function') updateSerialUi(serialBridge.isConnected);
+});
