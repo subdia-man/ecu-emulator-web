@@ -49,11 +49,43 @@ function initNavigation() {
   });
 }
 
+async function initFooterAndStats() {
+  // 1. Клики по карте сайта в подвале -> плавный переход на вкладку и скролл вверх
+  document.querySelectorAll('[data-goto-tab]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const tabName = link.dataset.gotoTab;
+      document.querySelector(`.nav-btn[data-tab="${tabName}"]`)?.click();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // 2. Кнопка "Наверх"
+  document.getElementById('btnScrollTop')?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // 3. Запрос к реальному счётчику посетителей на бэкенде
+  try {
+    const res = await fetch('/api/stats/hit', { method: 'POST' });
+    if (res.ok) {
+      const data = await res.json();
+      const uEl = document.getElementById('statUniqueCount');
+      const tEl = document.getElementById('statTodayCount');
+      if (uEl) uEl.textContent = data.unique_visitors.toLocaleString('ru-RU');
+      if (tEl) tEl.textContent = data.online_today.toLocaleString('ru-RU');
+    }
+  } catch (err) {
+    console.warn('Stats unavailable:', err);
+  }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadViews();
   await loadScript('js/i18n.js');
   if (typeof initI18n === 'function') initI18n();
   initNavigation();
+  initFooterAndStats();
 
   // Последовательно подключаем модули вкладок после того, как вся HTML-разметка в DOM
   await loadScript('js/simulator.js');
