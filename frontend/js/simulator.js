@@ -465,16 +465,59 @@ const busMonitor = {
   filter: 'all' // 'all' | 'manual' | 'dtc'
 };
 
+const BUS_LOG_EN_REPLACEMENTS = [
+  ['Подключено к облачному брокеру стенда. Ожидание статуса платы...', 'Connected to cloud bench broker. Waiting for board status...'],
+  ['Реальный стенд ОНЛАЙН! Ваши команды передаются на физическое железо.', 'Physical bench is ONLINE! Your commands are forwarded to real hardware.'],
+  ['Физический стенд сейчас ОФЛАЙН. Отключитесь или используйте локальный эмулятор.', 'Physical bench is OFFLINE. Disconnect or use the local emulator.'],
+  ['Отключено от удалённого стенда. Активен локальный эмулятор.', 'Disconnected from remote bench. Local emulator active.'],
+  ['Режим ШЛЮЗА активен: ваш USB-стенд доступен из интернета!', 'GATEWAY mode active: your USB bench is accessible online!'],
+  ['Трансляция USB в сеть остановлена.', 'USB network sharing stopped.'],
+  ['Сначала отключите локальный USB-порт.', 'Disconnect local USB port first.'],
+  ['Библиотека MQTT.js не загружена.', 'MQTT.js library is not loaded.'],
+  ['Ошибка сети:', 'Network error:'],
+  ['Заблокирована неразрешённая команда гостя:', 'Blocked unauthorized guest command:'],
+  ['транзит в USB', 'forwarding to USB'],
+  ['Ваш браузер не поддерживает Web Serial API. Используйте Chrome, Edge или Яндекс.Браузер по HTTPS / localhost.', 'Your browser does not support Web Serial API. Use Chrome, Edge, or Yandex Browser over HTTPS / localhost.'],
+  ['Порт открыт (', 'Port opened ('],
+  ['бод). Виртуальный авто-опрос приостановлен, включён режим прямого обмена с MCU.', 'baud). Virtual auto-polling paused, direct MCU exchange enabled.'],
+  ['Ошибка открытия порта:', 'Port open error:'],
+  ['Соединение разорвано. Возврат к программной эмуляции.', 'Connection closed. Reverted to software emulation.'],
+  ['Сбой чтения порта:', 'Port read error:'],
+  ['Ошибка отправки:', 'Send error:'],
+  ['USB-устройство физически отключено!', 'USB device physically disconnected!'],
+  ['неверный формат (ожидается HEX или AT)', 'invalid format (expected HEX or AT)'],
+  ['Ошибок нет', 'No DTCs'],
+  ['DTC очищены', 'DTCs cleared'],
+  ['Антиспам: дубликат', 'AntiSpam: duplicate'],
+  ['заблокирован', 'blocked'],
+  ['Антиспам: слишком частая отправка команд (Rate Limit)', 'AntiSpam: command rate limit exceeded'],
+  ['ШЛЮЗ: превышен лимит входящих запросов из сети (флуд отброшен)', 'GATEWAY: incoming network rate limit exceeded (flood dropped)'],
+  ['Внесена неисправность:', 'Fault injected:'],
+  ['код', 'code'],
+  ['заменён на новый.', 'replaced with a new part.'],
+  ['Узел', 'Component']
+];
+
 function appendBusLog(text, type = 'auto') {
   const logEl = document.getElementById('canBusLog');
   if (!logEl) return;
+
+  const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+  let displayStr = text;
+  if (isEn) {
+    for (const [ruPart, enPart] of BUS_LOG_EN_REPLACEMENTS) {
+      if (displayStr.includes(ruPart)) {
+        displayStr = displayStr.replace(ruPart, enPart);
+      }
+    }
+  }
 
   const isAtBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight <= 24;
 
   const row = document.createElement('div');
   row.className = `log-line ${type}`;
   row.dataset.type = type;
-  row.textContent = text;
+  row.textContent = displayStr;
 
   if (busMonitor.filter !== 'all' && busMonitor.filter !== type) {
     row.style.display = 'none';
