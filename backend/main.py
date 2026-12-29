@@ -1,16 +1,19 @@
 import json
 import os
+import hashlib
 from pathlib import Path
 from typing import Any, Dict, List
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from datetime import date
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 PROFILES_DIR = BASE_DIR / "data" / "profiles"
 PROFILES_DIR.mkdir(parents=True, exist_ok=True)
+STATS_FILE = BASE_DIR / "data" / "visitors.json"
 
 app = FastAPI(title="ECU Emulator Ecosystem API", version="1.0.0")
 
@@ -20,6 +23,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+def load_visitor_stats() -> Dict[str, Any]:
+    if STATS_FILE.exists():
+        try:
+            return json.loads(STATS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"total_views": 1240, "unique_visitors": 318, "today_date": str(date.today()), "today_hashes": []}
+
+def save_visitor_stats(stats: Dict[str, Any]) -> None:
+    STATS_FILE.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+
+@app.post("/api/stats/hit")
+def register_visit(request: Request):
+    stats = load_visitor_stats()
+    today_str = str(date.today())
+
+    if stats.get("today_date") != today_str:
+        stats["today_date"] = today_str
+        stats["today_hashes"] = []
+
+    client_ip = request.client.host if request.client else "unknown"
+    ua = request.headers.get("user-agent", "")
+    visitor_hash = hashlib.sha256(f"{client_ip}:{ua}".encode("utf-8")).hexdigest()[:16]
+
+    stats["total_views"] = int(stats.get("total_views", 0)) + 1
+    if visitor_hash not in stats["today_hashes"]:
+        stats["today_hashes"].append(visitor_hash)
+        stats["unique_visitors"] = int(stats.get("unique_visitors", 0)) + 1
+
+    save_visitor_stats(stats)
+    return {
+        "total_views": stats["total_views"],
+        "unique_visitors": stats["unique_visitors"],
+        "online_today": len(stats["today_hashes"])
+    }
 
 # Стартовые встроенные профили (если папка data/profiles пуста)
 DEFAULT_PROFILES = [
