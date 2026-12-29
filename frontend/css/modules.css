@@ -1,0 +1,63 @@
+.garage-layout {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .garage-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.svg-container {
+  background: #0b1019;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+#engineSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.svg-node rect {
+  transition: stroke 0.2s, fill 0.2s;
+}
+
+.svg-node:hover rect {
+  fill: #263449;
+}
+
+.svg-node.selected rect {
+  stroke-width: 3px;
+  fill: #24334b;
+}
+
+.garage-live-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.7);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+
+.fault-btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fault-btn-group .btn-mini {
+  text-align: left;
+  padding: 8px 12px;
+}
