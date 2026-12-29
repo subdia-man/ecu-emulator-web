@@ -52,6 +52,63 @@ const GARAGE_NODES = {
   }
 };
 
+const GARAGE_NODES_EN = {
+  intake: {
+    title: 'Intake Tract (MAF / Manifold)',
+    desc: 'Controls air delivery and metering. Unmetered air leaks cause a lean mixture and elevated fuel trims.',
+    faults: {
+      vacuum_leak: '💨 Intake manifold crack (vacuum leak)',
+      maf_dirty: '🌫️ Contaminated MAF sensor'
+    }
+  },
+  ignition: {
+    title: 'Ignition System (Coil & Spark Plug #1)',
+    desc: 'Generates high-voltage spark to ignite the mixture. Failure causes misfires and rough idle.',
+    faults: {
+      coil_dead: '⚡ Ignition coil #1 breakdown',
+      plug_worn: '🕯️ Worn spark plug / excessive gap'
+    }
+  },
+  fuel: {
+    title: 'Fuel Rail & Injectors',
+    desc: 'Maintains fuel pressure (normal 350–380 kPa) and atomization. Low pressure leads to lean mixture under load.',
+    faults: {
+      pump_weak: '⛽ Weak fuel pump (low rail pressure)',
+      injector_clog: '💧 Clogged fuel injector #1'
+    }
+  },
+  cooling: {
+    title: 'Cooling System (Thermostat / ECT)',
+    desc: 'Maintains operating engine temperature (88–95 °C). A thermostat stuck closed causes overheating.',
+    faults: {
+      thermostat_stuck: '🔥 Thermostat stuck closed (overheating)'
+    }
+  },
+  exhaust: {
+    title: 'Exhaust System (O2 Sensor / Catalyst)',
+    desc: 'Monitors residual exhaust oxygen and catalytic conversion. Affects closed-loop fuel trim feedback.',
+    faults: {
+      cat_bad: '🧪 Catalyst efficiency below threshold'
+    }
+  }
+};
+
+function isEnLang() {
+  return document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+}
+
+function getLocalizedGarageNode(nodeKey) {
+  const base = GARAGE_NODES[nodeKey];
+  if (!base) return null;
+  if (!isEnLang()) return base;
+  const en = GARAGE_NODES_EN[nodeKey];
+  return {
+    title: en.title,
+    desc: en.desc,
+    faults: base.faults.map(f => ({ ...f, label: en.faults[f.id] || f.label }))
+  };
+}
+
 function isGarageEn() {
   return document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
 }
