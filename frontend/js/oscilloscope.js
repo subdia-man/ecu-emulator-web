@@ -40,6 +40,24 @@ function computeSimulatedO2Voltage(nowMs) {
   return 0.5 + wave * 0.36;
 }
 
+function syncCanvasResolution(inst) {
+  if (!inst || !inst.canvas) return;
+  const rect = inst.canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 3); // Ограничиваем до 3x для экономии ресурсов
+  const targetW = Math.round(rect.width * dpr);
+  const targetH = Math.round(rect.height * dpr);
+
+  if (inst.canvas.width !== targetW || inst.canvas.height !== targetH) {
+    inst.canvas.width = targetW;
+    inst.canvas.height = targetH;
+    inst.dpr = dpr;
+    inst.cssWidth = rect.width;
+    inst.cssHeight = rect.height;
+  }
+}
+
 function createScopeInstance(mountId, titleText, defaultActiveKeys) {
   const mount = document.getElementById(mountId);
   if (!mount) return;
@@ -57,7 +75,7 @@ function createScopeInstance(mountId, titleText, defaultActiveKeys) {
       </div>
       <div class="scope-channels-bar"></div>
       <div class="scope-canvas-wrap">
-        <canvas width="640" height="175"></canvas>
+        <canvas></canvas>
       </div>
     </div>
   `;
@@ -67,7 +85,6 @@ function createScopeInstance(mountId, titleText, defaultActiveKeys) {
   const pauseBtn = mount.querySelector('.scope-pause-btn');
   const clearBtn = mount.querySelector('.scope-clear-btn');
 
-  // Кнопки переключения каналов с живым значением
   const chipRefs = {};
   SCOPE_CHANNELS.forEach((ch) => {
     const btn = document.createElement('button');
@@ -101,37 +118,60 @@ function createScopeInstance(mountId, titleText, defaultActiveKeys) {
     scopeState.instances.forEach(drawScopeInstance);
   });
 
-  const instance = { mount, canvas, activeSet, chipRefs };
+  const instance = {
+    mount,
+    canvas,
+    activeSet,
+    chipRefs,
+    dpr: 1,
+    cssWidth: 640,
+    cssHeight: 165
+  };
+
+  // Автоматически пересчитываем физические пиксели при любом изменении размера карточки или переключении вкладки
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => {
+      syncCanvasResolution(instance);
+      drawScopeInstance(instance);
+    });
+    ro.observe(canvas);
+  }
+
   scopeState.instances.push(instance);
 }
 
 function drawScopeInstance(inst) {
   if (!inst || !inst.canvas) return;
-  // Не тратим CPU на отрисовку скрытой вкладки
   if (inst.canvas.offsetParent === null) return;
 
+  syncCanvasResolution(inst);
+
   const ctx = inst.canvas.getContext('2d');
-  const w = inst.canvas.width;
-  const h = inst.canvas.height;
+  const w = inst.cssWidth;
+  const h = inst.cssHeight;
+
+  // Масштабируем контекст под плотность пикселей экрана (Retina / HiDPI)
+  ctx.save();
+  ctx.scale(inst.dpr, inst.dpr);
 
   // Фон экрана мотор-тестера
   ctx.fillStyle = '#070b12';
   ctx.fillRect(0, 0, w, h);
 
-  // Координатная сетка
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.09)';
+  // Координатная сетка (со смещением 0.5px для идеально тонких линий толщиной в 1 физический пиксель)
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
   ctx.lineWidth = 1;
   const cols = 10;
   const rows = 4;
   for (let i = 1; i < cols; i++) {
-    const x = (w / cols) * i;
+    const x = Math.round((w / cols) * i) + 0.5;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
     ctx.stroke();
   }
   for (let j = 1; j < rows; j++) {
-    const y = (h / rows) * j;
+    const y = Math.round((h / rows) * j) + 0.5;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
@@ -139,11 +179,13 @@ function drawScopeInstance(inst) {
   }
 
   // Отрисовка кривых по выбранным каналам
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
   SCOPE_CHANNELS.forEach((ch) => {
     const data = scopeState.history[ch.key];
     if (!data || data.length === 0) return;
 
-    // Обновляем цифровое значение в чипе
     const lastVal = data[data.length - 1];
     if (inst.chipRefs[ch.key]) {
       const decimals = ch.key === 'O2_V' ? 2 : (ch.key === '0x06' ? 1 : 0);
@@ -153,7 +195,7 @@ function drawScopeInstance(inst) {
     if (!inst.activeSet.has(ch.key) || data.length < 2) return;
 
     ctx.strokeStyle = ch.color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
 
     const stepX = w / (scopeState.maxPoints - 1);
@@ -169,6 +211,8 @@ function drawScopeInstance(inst) {
 
     ctx.stroke();
   });
+
+  ctx.restore();
 }
 
 function initOscilloscopes() {
