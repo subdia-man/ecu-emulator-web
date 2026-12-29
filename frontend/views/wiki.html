@@ -1,0 +1,117 @@
+<div class="sim-intro">
+  <div>
+    <h1>📚 Интерактивная база знаний по автомобильным протоколам</h1>
+    <p class="muted">
+      Справочник по CAN, ISO-TP, OBD-II, UDS (ISO 14229), K-Line и J1939 с
+      возможностью мгновенного запуска команд на стенде или разбора в парсере.
+    </p>
+  </div>
+  <div class="sim-actions">
+    <input
+      type="text"
+      id="wikiSearchInput"
+      class="bus-input"
+      style="min-width: 260px"
+      placeholder="🔎 Поиск: VIN, UDS, 0x7F, CAN, K-Line, J1939..."
+    />
+  </div>
+</div>
+
+<!-- ИНТЕРАКТИВНАЯ РАСПИНОВКА РАЗЪЁМА OBD-II (SAE J1962) -->
+<div class="card obd-pinout-card">
+  <div class="card-head" style="flex-wrap: wrap; gap: 8px">
+    <span
+      >🔌 Интерактивная распиновка разъёма OBD-II (SAE J1962 / DLC 16-pin, вид
+      со стороны авто)</span
+    >
+    <div class="pin-group-btns" id="pinGroupBtns">
+      <button type="button" class="btn-mini active" data-group="all">
+        Все пины
+      </button>
+      <button type="button" class="btn-mini" data-group="can">
+        CAN (6, 14)
+      </button>
+      <button type="button" class="btn-mini" data-group="kline">
+        K/L-Line (7, 15)
+      </button>
+      <button type="button" class="btn-mini" data-group="power">
+        Питание / GND (4, 5, 16)
+      </button>
+      <button type="button" class="btn-mini" data-group="j1850">
+        SAE J1850 (2, 10)
+      </button>
+    </div>
+  </div>
+
+  <div class="obd-pinout-layout">
+    <!-- Трапециевидный корпус разъёма с 16 контактами -->
+    <div class="obd-connector-wrap">
+      <div class="obd-trapezoid">
+        <div class="obd-row" id="obdRowTop"></div>
+        <div class="obd-divider"></div>
+        <div class="obd-row" id="obdRowBottom"></div>
+      </div>
+      <div
+        class="muted"
+        style="font-size: 11px; text-align: center; margin-top: 6px"
+      >
+        Кликните по любому контакту (1–16) для просмотра уровней сигнала и
+        правил проверки
+      </div>
+    </div>
+
+    <!-- Карточка подробностей выбранного контакта -->
+    <div class="obd-pin-inspector" id="obdPinInspector">
+      <div
+        style="
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 6px;
+        "
+      >
+        <strong id="pinInspTitle" style="font-size: 15px; color: #38bdf8"
+          >Pin 6 — CAN High (ISO 15765-4)</strong
+        >
+        <span id="pinInspBadge" class="pill ok">CAN-H</span>
+      </div>
+      <div id="pinInspVoltage" class="pin-spec-line">
+        Уровень сигнала: рецессивный ~2.5 В, доминантный ~3.5 В
+      </div>
+      <p
+        id="pinInspDesc"
+        class="muted"
+        style="font-size: 13px; margin: 8px 0 0 0"
+      >
+        Высокий провод дифференциальной витой пары высокоскоростной
+        диагностической шины CAN (500 кбит/с). Сопротивление между Pin 6 и Pin
+        14 при выключенном зажигании должно составлять ~60 Ом.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Фильтр-чипы по разделам -->
+<div class="wiki-filters" id="wikiCategoryFilters">
+  <button type="button" class="wiki-chip active" data-cat="all">
+    Все разделы
+  </button>
+  <button type="button" class="wiki-chip" data-cat="can">
+    CAN &amp; Физика шины
+  </button>
+  <button type="button" class="wiki-chip" data-cat="obd">
+    OBD-II (ISO 15031)
+  </button>
+  <button type="button" class="wiki-chip" data-cat="uds">
+    UDS (ISO 14229)
+  </button>
+  <button type="button" class="wiki-chip" data-cat="isotp">
+    ISO-TP (Multi-frame)
+  </button>
+  <button type="button" class="wiki-chip" data-cat="legacy">
+    K-Line &amp; J1939
+  </button>
+</div>
+
+<div id="wikiArticlesGrid" class="wiki-grid"></div>
