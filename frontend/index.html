@@ -290,6 +290,12 @@
             />
           </label>
           <div id="authErrorBox" class="auth-error" style="display: none"></div>
+          <div style="display:flex; justify-content:flex-end; margin-top:-4px;">
+            <button type="button" id="btnOpenForgot" style="background:none; border:none; color:#60a5fa; font-size:12px; padding:0; cursor:pointer; text-decoration:underline;">
+              Забыли пароль?
+            </button>
+          </div>
+
           <button
             type="submit"
             class="btn-primary"
@@ -299,8 +305,7 @@
             Войти в аккаунт
           </button>
         </form>
-
-        <!-- Форма регистрации -->
+                <!-- Форма регистрации -->
         <form id="formRegister" class="auth-form" style="display: none">
           <label class="auth-label">
             <span id="lblRegUser">Имя пользователя (Логин)</span>
@@ -335,7 +340,20 @@
               autocomplete="new-password"
             />
           </label>
+          <label class="auth-label">
+            <span id="lblRegPassConfirm">Повторите пароль</span>
+            <input
+              type="password"
+              id="inpRegPassConfirm"
+              class="bus-input"
+              minlength="6"
+              required
+              autocomplete="new-password"
+            />
+          </label>
+
           <div id="regErrorBox" class="auth-error" style="display: none"></div>
+
           <button
             type="submit"
             class="btn-primary"
@@ -345,6 +363,7 @@
             Создать аккаунт
           </button>
         </form>
+
         <!-- Шаг 2 регистрации: ввод 6-значного кода с почты -->
         <form id="formVerifyCode" class="auth-form" style="display: none">
           <div style="font-size: 13px; color: #cbd5e1; line-height: 1.45">
@@ -395,6 +414,81 @@
             id="btnBackToReg"
           >
             ← Изменить Email / вернуться назад
+          </button>
+        </form>
+        
+                <!-- ФОРМА ВОССТАНОВЛЕНИЯ ПАРОЛЯ: ШАГ 1 (EMAIL) -->
+        <form id="formForgot" class="auth-form" style="display: none">
+          <div style="font-size: 13px; color: #cbd5e1; line-height: 1.45" id="lblForgotHint">
+            Введите Email, указанный при регистрации. Мы отправим на него код сброса пароля.
+          </div>
+          <label class="auth-label">
+            <span id="lblForgotEmail">Email</span>
+            <input
+              type="email"
+              id="inpForgotEmail"
+              class="bus-input"
+              required
+              placeholder="user@example.com"
+            />
+          </label>
+          <div id="forgotErrorBox" class="auth-error" style="display: none"></div>
+          <button type="submit" id="btnSubmitForgot" class="btn-primary" style="width: 100%; margin-top: 6px">
+            Отправить код сброса
+          </button>
+          <button type="button" id="btnBackToLogin1" class="btn-mini" style="width: 100%; margin-top: 4px">
+            ← Вернуться ко входу
+          </button>
+        </form>
+
+        <!-- ФОРМА ВОССТАНОВЛЕНИЯ ПАРОЛЯ: ШАГ 2 (КОД + НОВЫЙ ПАРОЛЬ) -->
+        <form id="formResetConfirm" class="auth-form" style="display: none">
+          <div style="font-size: 13px; color: #cbd5e1; line-height: 1.45">
+            <span id="lblResetSentTo">Код отправлен на</span>
+            <strong id="resetEmailTarget" style="color: #38bdf8"></strong>
+          </div>
+          <label class="auth-label">
+            <span id="lblResetCode">Код из письма (6 цифр)</span>
+            <input
+              type="text"
+              id="inpResetCode"
+              class="bus-input"
+              required
+              maxlength="6"
+              pattern="[0-9]{6}"
+              inputmode="numeric"
+              placeholder="000000"
+              style="text-align: center; font-size: 20px; letter-spacing: 6px; font-family: monospace;"
+            />
+          </label>
+          <label class="auth-label">
+            <span id="lblResetNewPass">Новый пароль (от 6 символов)</span>
+            <input
+              type="password"
+              id="inpResetNewPass"
+              class="bus-input"
+              required
+              minlength="6"
+              autocomplete="new-password"
+            />
+          </label>
+          <label class="auth-label">
+            <span id="lblResetNewPassConfirm">Повторите новый пароль</span>
+            <input
+              type="password"
+              id="inpResetNewPassConfirm"
+              class="bus-input"
+              required
+              minlength="6"
+              autocomplete="new-password"
+            />
+          </label>
+          <div id="resetErrorBox" class="auth-error" style="display: none"></div>
+          <button type="submit" id="btnSubmitReset" class="btn-primary" style="width: 100%; margin-top: 6px">
+            ✅ Сохранить пароль и войти
+          </button>
+          <button type="button" id="btnBackToLogin2" class="btn-mini" style="width: 100%; margin-top: 4px">
+            ← Вернуться ко входу
           </button>
         </form>
       </div>
