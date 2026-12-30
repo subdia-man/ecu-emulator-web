@@ -1,3 +1,6 @@
+.gitignore
 *.env
 *.pyc
-
+data/users.db
+data/.auth_secret
+data/visitors.json
