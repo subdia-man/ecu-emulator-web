@@ -73,6 +73,16 @@ def init_db() -> None:
                 attempts INTEGER NOT NULL DEFAULT 0
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS password_resets (
+                email TEXT PRIMARY KEY,
+                code TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                last_sent_at INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+
         cols = [row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()]
         if "role" not in cols:
             conn.execute(
@@ -211,6 +221,7 @@ class RegisterRequest(BaseModel):
     username: str
     email: str
     password: str
+    password_confirm: Optional[str] = None
 
 
 class VerifyCodeRequest(BaseModel):
@@ -248,6 +259,12 @@ def register_user(req: RegisterRequest):
             status_code=400, detail="Пароль должен содержать минимум 6 символов"
         )
 
+    if req.password_confirm is not None and password != req.password_confirm:
+        raise HTTPException(
+            status_code=400, detail="Введённые пароли не совпадают"
+    )
+
+    
     now_ts = int(time.time())
 
     with sqlite3.connect(DB_PATH) as conn:
@@ -480,3 +497,153 @@ def set_user_role(
         conn.commit()
 
     return {"ok": True, "user_id": req.user_id, "role": req.role}
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    code: str
+    new_password: str
+    new_password_confirm: str
+
+
+@router.post("/forgot_password")
+def forgot_password(req: ForgotPasswordRequest):
+    email = req.email.strip().lower()
+    if "@" not in email or "." not in email:
+        raise HTTPException(status_code=400, detail="Некорректный формат Email")
+
+    now_ts = int(time.time())
+
+    with sqlite3.connect(DB_PATH) as conn:
+        user_row = conn.execute(
+            "SELECT username FROM users WHERE LOWER(email) = ?", (email,)
+        ).fetchone()
+        if not user_row:
+            raise HTTPException(
+                status_code=404, detail="Пользователь с таким Email не найден"
+            )
+
+        username = user_row[0]
+        pend = conn.execute(
+            "SELECT last_sent_at FROM password_resets WHERE email = ?", (email,)
+        ).fetchone()
+        if pend and (now_ts - pend[0]) < 60:
+            wait_sec = 60 - (now_ts - pend[0])
+            raise HTTPException(
+                status_code=429,
+                detail=f"Код уже отправлен. Повторная отправка через {wait_sec} сек.",
+            )
+
+        code = f"{secrets.randbelow(900000) + 100000}"
+        conn.execute(
+            """
+            INSERT INTO password_resets (email, code, expires_at, last_sent_at, attempts)
+            VALUES (?, ?, ?, ?, 0)
+            ON CONFLICT(email) DO UPDATE SET
+                code = excluded.code,
+                expires_at = excluded.expires_at,
+                last_sent_at = excluded.last_sent_at,
+                attempts = 0
+        """,
+            (email, code, now_ts + 600, now_ts),
+        )
+        conn.commit()
+
+    if not _send_verification_email(email, username, code):
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка отправки письма с кодом. Попробуйте позже.",
+        )
+
+    return {"ok": True, "email": email}
+
+
+@router.post("/reset_password")
+def reset_password(req: ResetPasswordRequest):
+    email = req.email.strip().lower()
+    code = req.code.strip()
+    new_pwd = req.new_password
+
+    if len(new_pwd) < 6:
+        raise HTTPException(
+            status_code=400, detail="Новый пароль должен содержать минимум 6 символов"
+        )
+    if new_pwd != req.new_password_confirm:
+        raise HTTPException(
+            status_code=400, detail="Введённые пароли не совпадают"
+        )
+
+    now_ts = int(time.time())
+
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT code, expires_at, attempts FROM password_resets WHERE email = ?",
+            (email,),
+        ).fetchone()
+
+        if not row:
+            raise HTTPException(
+                status_code=400,
+                detail="Запрос на сброс пароля не найден. Запросите код заново.",
+            )
+
+        real_code, expires_at, attempts = row
+
+        if now_ts > expires_at:
+            conn.execute("DELETE FROM password_resets WHERE email = ?", (email,))
+            conn.commit()
+            raise HTTPException(
+                status_code=400,
+                detail="Срок действия кода истёк (10 мин). Запросите код повторно.",
+            )
+
+        if attempts >= 5:
+            conn.execute("DELETE FROM password_resets WHERE email = ?", (email,))
+            conn.commit()
+            raise HTTPException(
+                status_code=429,
+                detail="Превышено число попыток. Запросите новый код.",
+            )
+
+        if not hmac.compare_digest(code, real_code):
+            conn.execute(
+                "UPDATE password_resets SET attempts = attempts + 1 WHERE email = ?",
+                (email,),
+            )
+            conn.commit()
+            left = 4 - attempts
+            raise HTTPException(
+                status_code=400,
+                detail=f"Неверный код подтверждения. Осталось попыток: {left}",
+            )
+
+        user_row = conn.execute(
+            "SELECT id, username, role FROM users WHERE LOWER(email) = ?", (email,)
+        ).fetchone()
+        if not user_row:
+            raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+        user_id, username, role = user_row
+        new_hash = _hash_password(new_pwd)
+
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user_id)
+        )
+        conn.execute("DELETE FROM password_resets WHERE email = ?", (email,))
+        conn.commit()
+
+    token = _create_token(user_id, username, email, role)
+    return {
+        "ok": True,
+        "token": token,
+        "user": {
+            "id": user_id,
+            "username": username,
+            "email": email,
+            "role": role,
+            "is_root": _is_root_admin(username, email),
+        },
+    }

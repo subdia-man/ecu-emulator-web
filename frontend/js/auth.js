@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ РЕГИСТРАЦИИ И АВТОРИЗАЦИИ (JWT / BEARER)
+// МОДУЛЬ РЕГИСТРАЦИИ, АВТОРИЗАЦИИ И СБРОСА ПАРОЛЯ (JWT / BEARER)
 // ==========================================
 window.currentUser = null;
 
@@ -49,11 +49,26 @@ function localizeAuthModal() {
   setTxt('tabAuthRegister', '📝 Регистрация', '📝 Sign Up');
   setTxt('lblLoginUser', 'Логин или Email', 'Username or Email');
   setTxt('lblLoginPass', 'Пароль', 'Password');
+  setTxt('btnOpenForgot', 'Забыли пароль?', 'Forgot password?');
   setTxt('btnSubmitLogin', 'Войти в аккаунт', 'Sign In');
   setTxt('lblRegUser', 'Имя пользователя (Логин)', 'Username');
   setTxt('lblRegEmail', 'Email', 'Email');
   setTxt('lblRegPass', 'Пароль (от 6 символов)', 'Password (min 6 chars)');
+  setTxt('lblRegPassConfirm', 'Повторите пароль', 'Confirm Password');
   setTxt('btnSubmitReg', 'Создать аккаунт', 'Create Account');
+  setTxt(
+    'lblForgotHint',
+    'Введите Email, указанный при регистрации. Мы отправим на него код сброса пароля.',
+    'Enter your registered Email. We will send you a password reset code.'
+  );
+  setTxt('btnSubmitForgot', 'Отправить код сброса', 'Send Reset Code');
+  setTxt('btnBackToLogin1', '← Вернуться ко входу', '← Back to Sign In');
+  setTxt('btnBackToLogin2', '← Вернуться ко входу', '← Back to Sign In');
+  setTxt('lblResetSentTo', 'Код отправлен на', 'Code sent to');
+  setTxt('lblResetCode', 'Код из письма (6 цифр)', '6-digit Code from Email');
+  setTxt('lblResetNewPass', 'Новый пароль (от 6 символов)', 'New Password (min 6 chars)');
+  setTxt('lblResetNewPassConfirm', 'Повторите новый пароль', 'Confirm New Password');
+  setTxt('btnSubmitReset', '✅ Сохранить пароль и войти', '✅ Save Password & Sign In');
 }
 
 function openAuthModal(mode = 'login') {
@@ -75,9 +90,17 @@ function switchAuthMode(mode) {
   });
   document.getElementById('formLogin').style.display = mode === 'login' ? 'flex' : 'none';
   document.getElementById('formRegister').style.display = mode === 'register' ? 'flex' : 'none';
-  document.getElementById('authErrorBox').style.display = 'none';
-  document.getElementById('regErrorBox').style.display = 'none';
   document.getElementById('formVerifyCode').style.display = 'none';
+
+  const fForgot = document.getElementById('formForgot');
+  const fReset = document.getElementById('formResetConfirm');
+  if (fForgot) fForgot.style.display = mode === 'forgot' ? 'flex' : 'none';
+  if (fReset) fReset.style.display = mode === 'reset' ? 'flex' : 'none';
+
+  ['authErrorBox', 'regErrorBox', 'verifyErrorBox', 'forgotErrorBox', 'resetErrorBox'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
 }
 
 async function openProfileModal() {
@@ -222,11 +245,12 @@ async function initAuth() {
     e.preventDefault();
     const errBox = document.getElementById('authErrorBox');
     errBox.style.display = 'none';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
 
     const login = document.getElementById('inpLoginUser').value;
     const password = document.getElementById('inpLoginPass').value;
 
-    try {
+        try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -234,28 +258,39 @@ async function initAuth() {
       });
       const data = await res.json();
       if (!res.ok) {
-        errBox.textContent = data.detail || 'Ошибка входа';
+        errBox.textContent = data.detail || (isEn ? 'Sign in failed' : 'Ошибка входа');
         errBox.style.display = 'block';
         return;
       }
       setAuthSession(data.token, data.user);
       closeAuthModal();
     } catch (err) {
-      errBox.textContent = 'Ошибка соединения с сервером';
+      errBox.textContent = isEn ? 'Server connection error' : 'Ошибка соединения с сервером';
       errBox.style.display = 'block';
     }
   });
 
+  // ==========================================
+  // РЕГИСТРАЦИЯ С ПОДТВЕРЖДЕНИЕМ ПАРОЛЯ И OTP
+  // ==========================================
   let pendingVerifyEmail = '';
-  // Отправка формы Регистрации (Шаг 1 -> отправка кода на Email)
+
   document.getElementById('formRegister')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const errBox = document.getElementById('regErrorBox');
     errBox.style.display = 'none';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
 
     const username = document.getElementById('inpRegUser').value;
     const email = document.getElementById('inpRegEmail').value;
     const password = document.getElementById('inpRegPass').value;
+    const password_confirm = document.getElementById('inpRegPassConfirm').value;
+
+    if (password !== password_confirm) {
+      errBox.textContent = isEn ? 'Passwords do not match' : 'Введённые пароли не совпадают';
+      errBox.style.display = 'block';
+      return;
+    }
 
     const submitBtn = document.getElementById('btnSubmitReg');
     if (submitBtn) submitBtn.disabled = true;
@@ -264,11 +299,11 @@ async function initAuth() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email, password })
+        body: JSON.stringify({ username, email, password, password_confirm })
       });
       const data = await res.json();
       if (!res.ok) {
-        errBox.textContent = data.detail || 'Ошибка регистрации';
+        errBox.textContent = data.detail || (isEn ? 'Registration error' : 'Ошибка регистрации');
         errBox.style.display = 'block';
         return;
       }
@@ -285,18 +320,19 @@ async function initAuth() {
         closeAuthModal();
       }
     } catch (err) {
-      errBox.textContent = 'Ошибка соединения с сервером';
+      errBox.textContent = isEn ? 'Server connection error' : 'Ошибка соединения с сервером';
       errBox.style.display = 'block';
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
   });
 
-  // Шаг 2: Проверка 6-значного кода
+  // Шаг 2 регистрации: проверка 6-значного кода
   document.getElementById('formVerifyCode')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const errBox = document.getElementById('verifyErrorBox');
     errBox.style.display = 'none';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
 
     const code = document.getElementById('inpVerifyCode').value.trim();
     try {
@@ -307,20 +343,119 @@ async function initAuth() {
       });
       const data = await res.json();
       if (!res.ok) {
-        errBox.textContent = data.detail || 'Неверный код';
+        errBox.textContent = data.detail || (isEn ? 'Invalid code' : 'Неверный код');
         errBox.style.display = 'block';
         return;
       }
       setAuthSession(data.token, data.user);
       closeAuthModal();
     } catch (err) {
-      errBox.textContent = 'Ошибка соединения с сервером';
+      errBox.textContent = isEn ? 'Server connection error' : 'Ошибка соединения с сервером';
       errBox.style.display = 'block';
     }
   });
 
   document.getElementById('btnBackToReg')?.addEventListener('click', () => {
     switchAuthMode('register');
+  });
+
+  // ==========================================
+  // ВОССТАНОВЛЕНИЕ ПАРОЛЯ ПО EMAIL
+  // ==========================================
+  let pendingResetEmail = '';
+
+  document.getElementById('btnOpenForgot')?.addEventListener('click', () => {
+    document.getElementById('inpForgotEmail').value = '';
+    switchAuthMode('forgot');
+  });
+
+  document.getElementById('btnBackToLogin1')?.addEventListener('click', () => switchAuthMode('login'));
+  document.getElementById('btnBackToLogin2')?.addEventListener('click', () => switchAuthMode('login'));
+
+  // Шаг 1 восстановления: отправка OTP-кода на Email
+  document.getElementById('formForgot')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById('forgotErrorBox');
+    errBox.style.display = 'none';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+
+    const email = document.getElementById('inpForgotEmail').value.trim();
+    const btn = document.getElementById('btnSubmitForgot');
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/auth/forgot_password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.detail || (isEn ? 'Failed to send reset code' : 'Ошибка отправки кода');
+        errBox.style.display = 'block';
+        return;
+      }
+
+      pendingResetEmail = data.email;
+      document.getElementById('resetEmailTarget').textContent = pendingResetEmail;
+      document.getElementById('inpResetCode').value = '';
+      document.getElementById('inpResetNewPass').value = '';
+      document.getElementById('inpResetNewPassConfirm').value = '';
+      switchAuthMode('reset');
+    } catch {
+      errBox.textContent = isEn ? 'Server connection error' : 'Ошибка соединения с сервером';
+      errBox.style.display = 'block';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // Шаг 2 восстановления: проверка кода и установка нового пароля
+  document.getElementById('formResetConfirm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById('resetErrorBox');
+    errBox.style.display = 'none';
+    const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+
+    const code = document.getElementById('inpResetCode').value.trim();
+    const new_password = document.getElementById('inpResetNewPass').value;
+    const new_password_confirm = document.getElementById('inpResetNewPassConfirm').value;
+
+    if (new_password !== new_password_confirm) {
+      errBox.textContent = isEn ? 'Passwords do not match' : 'Введённые пароли не совпадают';
+      errBox.style.display = 'block';
+      return;
+    }
+
+    const btn = document.getElementById('btnSubmitReset');
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/auth/reset_password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: pendingResetEmail,
+          code,
+          new_password,
+          new_password_confirm
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.detail || (isEn ? 'Password reset failed' : 'Ошибка сброса пароля');
+        errBox.style.display = 'block';
+        return;
+      }
+
+      setAuthSession(data.token, data.user);
+      closeAuthModal();
+    } catch {
+      errBox.textContent = isEn ? 'Server connection error' : 'Ошибка соединения с сервером';
+      errBox.style.display = 'block';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 
   // Проверка сохранённого токена при загрузке страницы (подтягивает актуальную роль из БД)
