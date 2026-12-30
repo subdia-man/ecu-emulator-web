@@ -36,6 +36,9 @@
         <button class="nav-btn" data-tab="about" data-i18n="nav.about">
           ⚙️ О системе
         </button>
+        <button type="button" id="btnAuthOpen" class="nav-btn auth-nav-btn">
+          👤 Войти
+        </button>
         <button
           type="button"
           id="btnLangToggle"
@@ -87,8 +90,15 @@
           <div class="brand" style="margin-bottom: 10px">
             <span class="brand-badge">ECU-EMULATOR.RU</span>
           </div>
-          
-          <p class="muted" style="font-size: 13px; line-height: 1.5;" data-i18n="foot.desc">Открытая инженерная платформа для разработки, диагностики и изучения автомобильных протоколов CAN, ISO-TP, OBD-II и UDS.</p>
+
+          <p
+            class="muted"
+            style="font-size: 13px; line-height: 1.5"
+            data-i18n="foot.desc"
+          >
+            Открытая инженерная платформа для разработки, диагностики и изучения
+            автомобильных протоколов CAN, ISO-TP, OBD-II и UDS.
+          </p>
 
           <div class="visitor-counter-box">
             <span
@@ -230,6 +240,139 @@
         >
       </div>
     </footer>
+    <!-- МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ И РЕГИСТРАЦИИ -->
+    <div id="authModal" class="modal-backdrop" style="display: none">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div class="auth-mode-tabs">
+            <button
+              type="button"
+              class="auth-tab active"
+              data-auth-mode="login"
+              id="tabAuthLogin"
+            >
+              🔑 Вход
+            </button>
+            <button
+              type="button"
+              class="auth-tab"
+              data-auth-mode="register"
+              id="tabAuthRegister"
+            >
+              📝 Регистрация
+            </button>
+          </div>
+          <button type="button" id="btnAuthClose" class="modal-close-btn">
+            ✕
+          </button>
+        </div>
+
+        <!-- Форма входа -->
+        <form id="formLogin" class="auth-form">
+          <label class="auth-label">
+            <span id="lblLoginUser">Логин или Email</span>
+            <input
+              type="text"
+              id="inpLoginUser"
+              class="bus-input"
+              required
+              autocomplete="username"
+            />
+          </label>
+          <label class="auth-label">
+            <span id="lblLoginPass">Пароль</span>
+            <input
+              type="password"
+              id="inpLoginPass"
+              class="bus-input"
+              required
+              autocomplete="current-password"
+            />
+          </label>
+          <div id="authErrorBox" class="auth-error" style="display: none"></div>
+          <button
+            type="submit"
+            class="btn-primary"
+            style="width: 100%; margin-top: 8px"
+            id="btnSubmitLogin"
+          >
+            Войти в аккаунт
+          </button>
+        </form>
+
+        <!-- Форма регистрации -->
+        <form id="formRegister" class="auth-form" style="display: none">
+          <label class="auth-label">
+            <span id="lblRegUser">Имя пользователя (Логин)</span>
+            <input
+              type="text"
+              id="inpRegUser"
+              class="bus-input"
+              minlength="3"
+              maxlength="24"
+              required
+              autocomplete="username"
+            />
+          </label>
+          <label class="auth-label">
+            <span id="lblRegEmail">Email</span>
+            <input
+              type="email"
+              id="inpRegEmail"
+              class="bus-input"
+              required
+              autocomplete="email"
+            />
+          </label>
+          <label class="auth-label">
+            <span id="lblRegPass">Пароль (от 6 символов)</span>
+            <input
+              type="password"
+              id="inpRegPass"
+              class="bus-input"
+              minlength="6"
+              required
+              autocomplete="new-password"
+            />
+          </label>
+          <div id="regErrorBox" class="auth-error" style="display: none"></div>
+          <button
+            type="submit"
+            class="btn-primary"
+            style="width: 100%; margin-top: 8px"
+            id="btnSubmitReg"
+          >
+            Создать аккаунт
+          </button>
+        </form>
+      </div>
+    </div>
+
+      <!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ И ПАНЕЛИ АДМИНИСТРАТОРА -->
+  <div id="profileModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-head">
+        <div>
+          <strong id="profModalName" style="font-size: 16px; color: #f8fafc;">User</strong>
+          <span id="profModalRole" class="pill ok" style="margin-left: 8px;">USER</span>
+          <div id="profModalEmail" class="muted" style="font-size: 12px; margin-top: 2px;"></div>
+        </div>
+        <button type="button" id="btnProfClose" class="modal-close-btn">✕</button>
+      </div>
+
+      <!-- Секция управления пользователями (видна только администраторам, кнопки назначения — только вам) -->
+      <div id="adminUsersSection" style="display: none; margin-bottom: 16px;">
+        <div style="font-size: 13px; font-weight: 600; color: #fbbf24; margin-bottom: 8px;">
+          🛡️ Управление пользователями и ролями
+        </div>
+        <div id="adminUsersList" style="display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto;"></div>
+      </div>
+
+      <button type="button" id="btnLogoutConfirm" class="btn-warn" style="width: 100%;">
+        🚪 Выйти из аккаунта
+      </button>
+    </div>
+  </div>
 
     <script src="js/mqtt.min.js"></script>
     <script src="js/app.js"></script>

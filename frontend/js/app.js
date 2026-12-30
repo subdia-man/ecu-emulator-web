@@ -84,6 +84,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadViews();
   await loadScript('js/i18n.js');
   if (typeof initI18n === 'function') initI18n();
+  await loadScript('js/auth.js');
+  if (typeof initAuth === 'function') await initAuth();
+
   initNavigation();
   initFooterAndStats();
 
