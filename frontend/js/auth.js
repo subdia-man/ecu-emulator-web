@@ -77,6 +77,7 @@ function switchAuthMode(mode) {
   document.getElementById('formRegister').style.display = mode === 'register' ? 'flex' : 'none';
   document.getElementById('authErrorBox').style.display = 'none';
   document.getElementById('regErrorBox').style.display = 'none';
+  document.getElementById('formVerifyCode').style.display = 'none';
 }
 
 async function openProfileModal() {
@@ -245,7 +246,8 @@ async function initAuth() {
     }
   });
 
-  // Отправка формы Регистрации
+  let pendingVerifyEmail = '';
+  // Отправка формы Регистрации (Шаг 1 -> отправка кода на Email)
   document.getElementById('formRegister')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const errBox = document.getElementById('regErrorBox');
@@ -254,6 +256,9 @@ async function initAuth() {
     const username = document.getElementById('inpRegUser').value;
     const email = document.getElementById('inpRegEmail').value;
     const password = document.getElementById('inpRegPass').value;
+
+    const submitBtn = document.getElementById('btnSubmitReg');
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
       const res = await fetch('/api/auth/register', {
@@ -267,12 +272,55 @@ async function initAuth() {
         errBox.style.display = 'block';
         return;
       }
+
+      if (data.step === 'verify_code') {
+        pendingVerifyEmail = data.email;
+        document.getElementById('formRegister').style.display = 'none';
+        document.getElementById('verifyEmailTarget').textContent = pendingVerifyEmail;
+        document.getElementById('inpVerifyCode').value = '';
+        document.getElementById('verifyErrorBox').style.display = 'none';
+        document.getElementById('formVerifyCode').style.display = 'flex';
+      } else if (data.token) {
+        setAuthSession(data.token, data.user);
+        closeAuthModal();
+      }
+    } catch (err) {
+      errBox.textContent = 'Ошибка соединения с сервером';
+      errBox.style.display = 'block';
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  // Шаг 2: Проверка 6-значного кода
+  document.getElementById('formVerifyCode')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById('verifyErrorBox');
+    errBox.style.display = 'none';
+
+    const code = document.getElementById('inpVerifyCode').value.trim();
+    try {
+      const res = await fetch('/api/auth/verify_code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingVerifyEmail, code })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.detail || 'Неверный код';
+        errBox.style.display = 'block';
+        return;
+      }
       setAuthSession(data.token, data.user);
       closeAuthModal();
     } catch (err) {
       errBox.textContent = 'Ошибка соединения с сервером';
       errBox.style.display = 'block';
     }
+  });
+
+  document.getElementById('btnBackToReg')?.addEventListener('click', () => {
+    switchAuthMode('register');
   });
 
   // Проверка сохранённого токена при загрузке страницы (подтягивает актуальную роль из БД)
