@@ -451,9 +451,34 @@ function initGarage() {
 
   // Анимация поршня и вспышки в цилиндре в реальном времени
   let crankAngle = 0;
+  let uiTick = 0;
+
   setInterval(() => {
     const tab = document.getElementById('tab-garage');
     if (!tab || !tab.classList.contains('active')) return;
+
+    // Раз в ~120 мс синхронизируем нижнюю плашку и температуру на схеме с живым simState
+    if (++uiTick >= 3) {
+      uiTick = 0;
+      if (typeof simState !== 'undefined') {
+        const isEn = document.documentElement.lang === 'en' || localStorage.getItem('ecu_lang') === 'en';
+        const rpmUnit = isEn ? 'rpm' : 'об/мин';
+        const kpaUnit = isEn ? 'kPa' : 'кПа';
+
+        const setTxt = (id, txt) => {
+          const el = document.getElementById(id);
+          if (el && el.textContent !== txt) el.textContent = txt;
+        };
+
+        setTxt('gLiveRpm', `${Math.round(simState.pids['0x0C'])} ${rpmUnit}`);
+        const stft = simState.pids['0x06'];
+        setTxt('gLiveStft', `${stft > 0 ? '+' : ''}${stft.toFixed(1)} %`);
+        setTxt('gLiveMap', `${Math.round(simState.pids['0x0B'])} ${kpaUnit}`);
+        setTxt('gLiveFuel', `${Math.round(simState.pids['0x0A'])} ${kpaUnit}`);
+        setTxt('gLiveEct', `${Math.round(simState.pids['0x05'])} °C`);
+        setTxt('svgTempLabel', `ECT: ${Math.round(simState.pids['0x05'])} °C`);
+      }
+    }
 
     const rpm = (typeof simState !== 'undefined' ? simState.pids['0x0C'] : 820) || 820;
     const isRunning = typeof simState !== 'undefined' ? simState.dynamicRunning : true;
@@ -476,5 +501,11 @@ function initGarage() {
     }
   }, 40);
 }
+
+window.addEventListener('tabChanged', (e) => {
+  if (e.detail?.tab === 'garage' && typeof updateGarageVisuals === 'function') {
+    updateGarageVisuals();
+  }
+});
 
 initGarage();
