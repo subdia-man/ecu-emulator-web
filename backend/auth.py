@@ -9,7 +9,7 @@ import sqlite3
 import time
 from email.message import EmailMessage
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -23,14 +23,20 @@ SECRET_KEY_PATH = DATA_DIR / ".auth_secret"
 
 # Главный администратор
 ROOT_ADMIN_EMAIL = "subdia.subdia@gmail.com"
-ROOT_ADMIN_USERNAME = "subdia-man"
+ROOT_ADMIN_USERNAME = "subdia"
 
-# Настройки SMTP (задаются через переменные окружения или прямо здесь для теста)
-SMTP_HOST = os.getenv("SMTP_HOST", "https://gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
-SMTP_USER = os.getenv("SMTP_USER", "subdia.subdia@gmail.com")
-SMTP_PASS = os.getenv("SMTP_PASS", "")  # Вставьте 16-значный App Password для реальной отправки писем
+ENV_PATH = BASE_DIR / ".env"
+if ENV_PATH.exists():
+    for line in ENV_PATH.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            os.environ[k.strip()] = v.strip().strip('"').strip("'")
 
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").replace("https://", "").replace("http://", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465").strip())
+SMTP_USER = os.getenv("SMTP_USER", "subdia.subdia@gmail.com").strip()
+SMTP_PASS = os.getenv("SMTP_PASS", "").replace(" ", "").strip()
 
 def _get_secret_key() -> bytes:
     if SECRET_KEY_PATH.exists():
@@ -69,11 +75,13 @@ def init_db() -> None:
         """)
         cols = [row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()]
         if "role" not in cols:
-            conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'"
+            )
 
         conn.execute(
             "UPDATE users SET role = 'admin' WHERE LOWER(email) = ? OR LOWER(username) = ?",
-            (ROOT_ADMIN_EMAIL.lower(), ROOT_ADMIN_USERNAME.lower())
+            (ROOT_ADMIN_EMAIL.lower(), ROOT_ADMIN_USERNAME.lower()),
         )
         conn.commit()
 
@@ -98,8 +106,10 @@ def _verify_password(password: str, stored_hash: str) -> bool:
 
 
 def _is_root_admin(username: str, email: str) -> bool:
-    return (email.strip().lower() == ROOT_ADMIN_EMAIL.lower() or
-            username.strip().lower() == ROOT_ADMIN_USERNAME.lower())
+    return (
+        email.strip().lower() == ROOT_ADMIN_EMAIL.lower()
+        or username.strip().lower() == ROOT_ADMIN_USERNAME.lower()
+    )
 
 
 def _create_token(user_id: int, username: str, email: str, role: str) -> str:
@@ -109,7 +119,7 @@ def _create_token(user_id: int, username: str, email: str, role: str) -> str:
         "email": email,
         "role": role,
         "is_root": _is_root_admin(username, email),
-        "exp": int(time.time()) + TOKEN_TTL_SEC
+        "exp": int(time.time()) + TOKEN_TTL_SEC,
     }
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -117,10 +127,12 @@ def _create_token(user_id: int, username: str, email: str, role: str) -> str:
     return f"{b64}.{sig}"
 
 
-def decode_token(token: str) -> Optional[Dict[str, Any]]:
+def decode_token(token: str) -> Optional[dict[str, Any]]:
     try:
         b64, sig = token.split(".", 1)
-        expected_sig = hmac.new(SECRET_KEY, b64.encode("ascii"), hashlib.sha256).hexdigest()
+        expected_sig = hmac.new(
+            SECRET_KEY, b64.encode("ascii"), hashlib.sha256
+        ).hexdigest()
         if not hmac.compare_digest(sig, expected_sig):
             return None
         padded = b64 + "=" * (-len(b64) % 4)
@@ -132,22 +144,31 @@ def decode_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def get_optional_user(authorization: Optional[str] = Header(default=None)) -> Optional[Dict[str, Any]]:
+def get_optional_user(
+    authorization: Optional[str] = Header(default=None),
+) -> Optional[dict[str, Any]]:
     if not authorization or not authorization.startswith("Bearer "):
         return None
     token = authorization[7:].strip()
     return decode_token(token)
 
 
-def require_admin(user: Optional[Dict[str, Any]] = Depends(get_optional_user)) -> Dict[str, Any]:
+def require_admin(
+    user: Optional[dict[str, Any]] = Depends(get_optional_user),
+) -> dict[str, Any]:
     if not user or user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Требуются права администратора")
     return user
 
 
-def require_root_admin(user: Optional[Dict[str, Any]] = Depends(get_optional_user)) -> Dict[str, Any]:
+def require_root_admin(
+    user: Optional[dict[str, Any]] = Depends(get_optional_user),
+) -> dict[str, Any]:
     if not user or not user.get("is_root"):
-        raise HTTPException(status_code=403, detail="Назначать администраторов может только главный администратор")
+        raise HTTPException(
+            status_code=403,
+            detail="Назначать администраторов может только главный администратор",
+        )
     return user
 
 
@@ -169,7 +190,15 @@ def _send_verification_email(to_email: str, username: str, code: str) -> bool:
     )
 
     try:
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+        if SMTP_PORT == 465:
+            server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15)
+        else:
+            server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+
+        with server:
             server.login(SMTP_USER, SMTP_PASS)
             server.send_message(msg)
         return True
@@ -209,34 +238,44 @@ def register_user(req: RegisterRequest):
     password = req.password
 
     if len(username) < 3 or len(username) > 24:
-        raise HTTPException(status_code=400, detail="Логин должен быть от 3 до 24 символов")
+        raise HTTPException(
+            status_code=400, detail="Логин должен быть от 3 до 24 символов"
+        )
     if "@" not in email or "." not in email:
         raise HTTPException(status_code=400, detail="Некорректный формат Email")
     if len(password) < 6:
-        raise HTTPException(status_code=400, detail="Пароль должен содержать минимум 6 символов")
+        raise HTTPException(
+            status_code=400, detail="Пароль должен содержать минимум 6 символов"
+        )
 
     now_ts = int(time.time())
 
     with sqlite3.connect(DB_PATH) as conn:
         exists = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(username) = ? OR LOWER(email) = ?",
-            (username.lower(), email)
+            (username.lower(), email),
         ).fetchone()
         if exists:
-            raise HTTPException(status_code=409, detail="Пользователь с таким логином или Email уже зарегистрирован")
+            raise HTTPException(
+                status_code=409,
+                detail="Пользователь с таким логином или Email уже зарегистрирован",
+            )
 
         pend = conn.execute(
-            "SELECT last_sent_at FROM pending_registrations WHERE email = ?",
-            (email,)
+            "SELECT last_sent_at FROM pending_registrations WHERE email = ?", (email,)
         ).fetchone()
         if pend and (now_ts - pend[0]) < 60:
             wait_sec = 60 - (now_ts - pend[0])
-            raise HTTPException(status_code=429, detail=f"Код уже отправлен. Повторная отправка через {wait_sec} сек.")
+            raise HTTPException(
+                status_code=429,
+                detail=f"Код уже отправлен. Повторная отправка через {wait_sec} сек.",
+            )
 
         code = f"{secrets.randbelow(900000) + 100000}"
         pwd_hash = _hash_password(password)
 
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO pending_registrations (email, username, password_hash, code, expires_at, last_sent_at, attempts)
             VALUES (?, ?, ?, ?, ?, ?, 0)
             ON CONFLICT(email) DO UPDATE SET
@@ -246,17 +285,22 @@ def register_user(req: RegisterRequest):
                 expires_at = excluded.expires_at,
                 last_sent_at = excluded.last_sent_at,
                 attempts = 0
-        """, (email, username, pwd_hash, code, now_ts + 600, now_ts))
+        """,
+            (email, username, pwd_hash, code, now_ts + 600, now_ts),
+        )
         conn.commit()
 
     if not _send_verification_email(email, username, code):
-        raise HTTPException(status_code=500, detail="Ошибка отправки письма с кодом. Проверьте Email или настройки SMTP.")
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка отправки письма с кодом. Проверьте Email или настройки SMTP.",
+        )
 
     return {
         "ok": True,
         "step": "verify_code",
         "email": email,
-        "dev_hint": not bool(SMTP_PASS)
+        "dev_hint": not bool(SMTP_PASS),
     }
 
 
@@ -269,41 +313,58 @@ def verify_registration_code(req: VerifyCodeRequest):
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
             "SELECT username, password_hash, code, expires_at, attempts FROM pending_registrations WHERE email = ?",
-            (email,)
+            (email,),
         ).fetchone()
 
         if not row:
-            raise HTTPException(status_code=400, detail="Заявка на регистрацию не найдена. Заполните форму заново.")
+            raise HTTPException(
+                status_code=400,
+                detail="Заявка на регистрацию не найдена. Заполните форму заново.",
+            )
 
         username, pwd_hash, real_code, expires_at, attempts = row
 
         if now_ts > expires_at:
             conn.execute("DELETE FROM pending_registrations WHERE email = ?", (email,))
             conn.commit()
-            raise HTTPException(status_code=400, detail="Срок действия кода истёк (10 мин). Запросите код повторно.")
+            raise HTTPException(
+                status_code=400,
+                detail="Срок действия кода истёк (10 мин). Запросите код повторно.",
+            )
 
         if attempts >= 5:
             conn.execute("DELETE FROM pending_registrations WHERE email = ?", (email,))
             conn.commit()
-            raise HTTPException(status_code=429, detail="Превышено число попыток ввода кода. Зарегистрируйтесь заново.")
+            raise HTTPException(
+                status_code=429,
+                detail="Превышено число попыток ввода кода. Зарегистрируйтесь заново.",
+            )
 
         if not hmac.compare_digest(code, real_code):
-            conn.execute("UPDATE pending_registrations SET attempts = attempts + 1 WHERE email = ?", (email,))
+            conn.execute(
+                "UPDATE pending_registrations SET attempts = attempts + 1 WHERE email = ?",
+                (email,),
+            )
             conn.commit()
             left = 4 - attempts
-            raise HTTPException(status_code=400, detail=f"Неверный код подтверждения. Осталось попыток: {left}")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Неверный код подтверждения. Осталось попыток: {left}",
+            )
 
         role = "admin" if _is_root_admin(username, email) else "user"
         try:
             cur = conn.execute(
                 "INSERT INTO users (username, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)",
-                (username, email, pwd_hash, role, now_ts)
+                (username, email, pwd_hash, role, now_ts),
             )
             user_id = cur.lastrowid
             conn.execute("DELETE FROM pending_registrations WHERE email = ?", (email,))
             conn.commit()
         except sqlite3.IntegrityError:
-            raise HTTPException(status_code=409, detail="Этот логин или Email уже занят")
+            raise HTTPException(
+                status_code=409, detail="Этот логин или Email уже занят"
+            )
 
     token = _create_token(user_id, username, email, role)
     return {
@@ -314,8 +375,8 @@ def verify_registration_code(req: VerifyCodeRequest):
             "username": username,
             "email": email,
             "role": role,
-            "is_root": _is_root_admin(username, email)
-        }
+            "is_root": _is_root_admin(username, email),
+        },
     }
 
 
@@ -325,11 +386,13 @@ def login_user(req: LoginRequest):
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
             "SELECT id, username, email, password_hash, role FROM users WHERE LOWER(username) = ? OR LOWER(email) = ?",
-            (login_val.lower(), login_val.lower())
+            (login_val.lower(), login_val.lower()),
         ).fetchone()
 
         if not row or not _verify_password(req.password, row[3]):
-            raise HTTPException(status_code=401, detail="Неверный логин/email или пароль")
+            raise HTTPException(
+                status_code=401, detail="Неверный логин/email или пароль"
+            )
 
         user_id, username, email, _, role = row
         if _is_root_admin(username, email) and role != "admin":
@@ -346,17 +409,19 @@ def login_user(req: LoginRequest):
             "username": username,
             "email": email,
             "role": role,
-            "is_root": _is_root_admin(username, email)
-        }
+            "is_root": _is_root_admin(username, email),
+        },
     }
 
 
 @router.get("/me")
-def get_me(user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+def get_me(user: Optional[dict[str, Any]] = Depends(get_optional_user)):
     if not user:
         raise HTTPException(status_code=401, detail="Не авторизован")
     with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute("SELECT id, username, email, role FROM users WHERE id = ?", (user["uid"],)).fetchone()
+        row = conn.execute(
+            "SELECT id, username, email, role FROM users WHERE id = ?", (user["uid"],)
+        ).fetchone()
     if not row:
         raise HTTPException(status_code=401, detail="Пользователь не найден")
 
@@ -367,13 +432,13 @@ def get_me(user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
             "username": row[1],
             "email": row[2],
             "role": row[3],
-            "is_root": _is_root_admin(row[1], row[2])
-        }
+            "is_root": _is_root_admin(row[1], row[2]),
+        },
     }
 
 
 @router.get("/users")
-def list_users(admin: Dict[str, Any] = Depends(require_admin)) -> List[Dict[str, Any]]:
+def list_users(admin: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
     with sqlite3.connect(DB_PATH) as conn:
         rows = conn.execute(
             "SELECT id, username, email, role, created_at FROM users ORDER BY id ASC"
@@ -385,22 +450,31 @@ def list_users(admin: Dict[str, Any] = Depends(require_admin)) -> List[Dict[str,
             "email": r[2],
             "role": r[3],
             "is_root": _is_root_admin(r[1], r[2]),
-            "created_at": r[4]
+            "created_at": r[4],
         }
         for r in rows
     ]
 
+
 @router.post("/set_role")
-def set_user_role(req: SetRoleRequest, root_admin: Dict[str, Any] = Depends(require_root_admin)):
+def set_user_role(
+    req: SetRoleRequest, root_admin: dict[str, Any] = Depends(require_root_admin)
+):
     if req.role not in ("user", "admin"):
-        raise HTTPException(status_code=400, detail="Недопустимая роль (ожидается user или admin)")
+        raise HTTPException(
+            status_code=400, detail="Недопустимая роль (ожидается user или admin)"
+        )
 
     with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute("SELECT username, email FROM users WHERE id = ?", (req.user_id,)).fetchone()
+        row = conn.execute(
+            "SELECT username, email FROM users WHERE id = ?", (req.user_id,)
+        ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Пользователь не найден")
         if _is_root_admin(row[0], row[1]) and req.role != "admin":
-            raise HTTPException(status_code=400, detail="Нельзя снять права с главного администратора")
+            raise HTTPException(
+                status_code=400, detail="Нельзя снять права с главного администратора"
+            )
 
         conn.execute("UPDATE users SET role = ? WHERE id = ?", (req.role, req.user_id))
         conn.commit()
