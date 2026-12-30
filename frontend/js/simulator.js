@@ -760,7 +760,33 @@ function updateSerialUi(connected) {
   }
 }
 
+// === КОНТРОЛЬ USB СОЕДИНЕНИЯ ТОЛЬКО У АДМИНА ===
+function updateAdminHardwareControls() {
+  const isAdmin = window.currentUser?.role === 'admin';
+  const baudEl = document.getElementById('serialBaud');
+  const btnEl = document.getElementById('btnSerialConnect');
+  const hostWrap = document.getElementById('hostToggleWrap');
+
+  if (baudEl) baudEl.style.display = isAdmin ? '' : 'none';
+  if (btnEl) btnEl.style.display = isAdmin ? '' : 'none';
+
+  if (!isAdmin) {
+    if (hostWrap) hostWrap.style.display = 'none';
+    if (serialBridge.isConnected && typeof disconnectSerial === 'function') {
+      disconnectSerial();
+    }
+  }
+}
+
+window.addEventListener('authChanged', updateAdminHardwareControls);
+// ======================
+
 async function toggleSerialConnection() {
+  if (window.currentUser?.role !== 'admin') {
+    appendBusLog('[SYS] 🛡️ Доступ к USB-порту разрешён только администратору.', 'dtc');
+    return;
+  }
+
   if (!('serial' in navigator)) {
     appendBusLog('[SYS] ❌ Ваш браузер не поддерживает Web Serial API. Используйте Chrome, Edge или Яндекс.Браузер по HTTPS / localhost.', 'dtc');
     return;
@@ -1070,6 +1096,8 @@ setInterval(() => {
     pulseLed('led-can', 80);
   }
 }, 350);
+
+updateAdminHardwareControls();
 
 window.addEventListener('langChanged', () => {
   if (typeof renderSliders === 'function') renderSliders();

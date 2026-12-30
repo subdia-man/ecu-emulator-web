@@ -181,6 +181,7 @@
         <select
           id="serialBaud"
           class="bus-select"
+          style="display: none;"
           title="Скорость UART (Baud Rate)"
         >
           <option value="115200" selected>115200 бод</option>
@@ -189,7 +190,7 @@
           <option value="38400">38400 бод (HC-06)</option>
           <option value="9600">9600 бод</option>
         </select>
-        <button type="button" id="btnSerialConnect" class="btn-mini btn-serial">
+        <button type="button" id="btnSerialConnect" class="btn-mini btn-serial" style="display: none;">
           🔌 Подключить USB
         </button>
         <div class="bus-controls">
