@@ -28,29 +28,32 @@ async function refreshProfilesCatalog() {
     if (first.ok) loadProfileIntoSimulator(await first.json());
   }
 
-  const en = isProfilesEn();
   const grid = document.getElementById('profilesGrid');
   if (!grid) return;
-
   grid.innerHTML = '';
+
+  const isEn = isProfilesEn();
+  const curUser = window.currentUser || null;
+  const isAdmin = curUser?.role === 'admin';
+
   list.forEach((item, idx) => {
-    const makeCodeHex = item.makeCode.toString(16).toUpperCase().padStart(2, '0');
-    const rawDesc = item.desc || '';
-    const descText = en
-      ? (PROFILE_DESC_EN_MAP[rawDesc] || rawDesc || 'ECU Configuration')
-      : (rawDesc || 'Конфигурация ЭБУ');
+    const canDelete = Boolean(curUser && (isAdmin || (item.author && item.author === curUser.username)));
+    const authorLabel = item.author || 'Official';
 
     const card = document.createElement('div');
     card.className = 'profile-card';
     card.innerHTML = `
       <div>
-        <div class="muted" style="font-size:12px;">SLOT #0${idx + 1} • ${en ? 'Make Code' : 'Код марки'}: 0x${makeCodeHex}</div>
+        <div class="muted" style="font-size:12px;">
+          SLOT #0${idx + 1} • ${isEn ? 'Make' : 'Код марки'}: 0x${item.makeCode.toString(16).toUpperCase().padStart(2, '0')} • 👤 ${authorLabel}
+        </div>
         <h3>${item.make} ${item.model}</h3>
-        <p class="muted" style="margin-top:6px;">${descText}</p>
+        <p class="muted" style="margin-top:6px;">${item.desc || (isEn ? 'ECU Configuration' : 'Конфигурация ЭБУ')}</p>
       </div>
       <div class="profile-actions">
-        <button class="btn-primary" data-run="${item.id}">${en ? '▶️ Launch on Bench' : '▶️ Запустить на стенде'}</button>
+        <button class="btn-primary" data-run="${item.id}">${isEn ? '▶️ Launch on Bench' : '▶️ Запустить на стенде'}</button>
         <button data-dl="${item.id}">⬇️ JSON</button>
+        ${canDelete ? `<button type="button" class="btn-warn" data-del="${item.id}" title="${isEn ? 'Delete profile' : 'Удалить профиль'}">🗑️</button>` : ''}
       </div>
     `;
 
@@ -68,6 +71,29 @@ async function refreshProfilesCatalog() {
       window.location.href = `api/profiles/${item.id}`;
     });
 
+    const delBtn = card.querySelector('[data-del]');
+    if (delBtn) {
+      delBtn.addEventListener('click', async () => {
+        const confirmMsg = isEn
+          ? `Delete profile "${item.make} ${item.model}"?`
+          : `Удалить профиль «${item.make} ${item.model}»?`;
+        if (!confirm(confirmMsg)) return;
+
+        const token = typeof getAuthToken === 'function' ? getAuthToken() : '';
+        const delRes = await fetch(`api/profiles/${item.id}`, {
+          method: 'DELETE',
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+
+        if (delRes.ok) {
+          await refreshProfilesCatalog();
+        } else {
+          const errData = await delRes.json().catch(() => ({}));
+          alert(errData.detail || (isEn ? 'Failed to delete profile' : 'Не удалось удалить профиль'));
+        }
+      });
+    }
+
     grid.appendChild(card);
   });
 }
@@ -82,7 +108,7 @@ document.getElementById('uploadProfileInput')?.addEventListener('change', async 
   if (typeof getAuthToken === 'function' && getAuthToken()) {
     headers['Authorization'] = `Bearer ${getAuthToken()}`;
   }
-  
+
   const res = await fetch('api/profiles/upload', { 
     method: 'POST',
     headers, 
@@ -98,8 +124,16 @@ document.getElementById('uploadProfileInput')?.addEventListener('change', async 
   e.target.value = '';
 });
 
+window.addEventListener('authChanged', () => {
+  if (typeof refreshProfilesCatalog === 'function') {
+    refreshProfilesCatalog();
+  }
+});
+
 window.addEventListener('langChanged', () => {
-  refreshProfilesCatalog();
+  if (typeof refreshProfilesCatalog === 'function') {
+    refreshProfilesCatalog();
+  }
 });
 
 refreshProfilesCatalog();

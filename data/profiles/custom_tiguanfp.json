@@ -3,7 +3,8 @@
   "meta": {
     "makeCode": 16,
     "model": "TiguanFP",
-    "uid": "10000003"
+    "uid": "10000003",
+    "author": "subdia"
   },
   "vin": "XW8ZZZ5NZHG100003",
   "ecuName": "MED17.5-FUEL-LOW",

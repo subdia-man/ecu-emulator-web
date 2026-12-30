@@ -3,7 +3,8 @@
   "meta": {
     "makeCode": 2,
     "model": "FocusVac",
-    "uid": "10000002"
+    "uid": "10000002",
+    "author": "subdia"
   },
   "vin": "1FA6P8CF5H5100002",
   "ecuName": "PCM-1.6L-LEAK",
