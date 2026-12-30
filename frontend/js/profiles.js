@@ -77,8 +77,18 @@ document.getElementById('uploadProfileInput')?.addEventListener('change', async 
   if (!file) return;
   const form = new FormData();
   form.append('file', file);
+  const headers = {};
 
-  const res = await fetch('api/profiles/upload', { method: 'POST', body: form });
+  if (typeof getAuthToken === 'function' && getAuthToken()) {
+    headers['Authorization'] = `Bearer ${getAuthToken()}`;
+  }
+  
+  const res = await fetch('api/profiles/upload', { 
+    method: 'POST',
+    headers, 
+    body: form 
+  });
+
   if (res.ok) {
     await refreshProfilesCatalog();
   } else {

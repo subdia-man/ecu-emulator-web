@@ -8,6 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from datetime import date
+from fastapi import FastAPI, HTTPException, UploadFile, File, Request, Depends
+try:
+    from backend.auth import router as auth_router, get_optional_user, require_admin
+except ImportError:
+    from auth import router as auth_router, get_optional_user, require_admin
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -16,6 +21,7 @@ PROFILES_DIR.mkdir(parents=True, exist_ok=True)
 STATS_FILE = BASE_DIR / "data" / "visitors.json"
 
 app = FastAPI(title="ECU Emulator Ecosystem API", version="1.0.0")
+app.include_router(auth_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -34,6 +40,26 @@ def load_visitor_stats() -> Dict[str, Any]:
 
 def save_visitor_stats(stats: Dict[str, Any]) -> None:
     STATS_FILE.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+
+@app.delete("/api/profiles/{profile_id}")
+def delete_profile(profile_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="Требуется авторизация")
+
+    safe_id = "".join(c for c in profile_id if c.isalnum() or c in ("_", "-"))
+    fpath = PROFILES_DIR / f"{safe_id}.json"
+    if not fpath.exists():
+        raise HTTPException(status_code=404, detail="Профиль не найден")
+
+    data = json.loads(fpath.read_text(encoding="utf-8"))
+    author = data.get("meta", {}).get("author", "")
+
+    # Удалять может либо администратор (любой профиль), либо сам автор (свой профиль)
+    if user.get("role") != "admin" and author != user.get("sub"):
+        raise HTTPException(status_code=403, detail="Недостаточно прав для удаления этого профиля")
+
+    fpath.unlink()
+    return {"ok": True}
 
 @app.post("/api/stats/hit")
 def register_visit(request: Request):
@@ -211,7 +237,7 @@ def get_profile(profile_id: str) -> Dict[str, Any]:
     return json.loads(fpath.read_text(encoding="utf-8"))
 
 @app.post("/api/profiles/upload")
-async def upload_profile(file: UploadFile = File(...)):
+async def upload_profile(file: UploadFile = File(...), user: dict = Depends(get_optional_user)):
     raw = await file.read()
     try:
         data = json.loads(raw.decode("utf-8"))
@@ -220,7 +246,9 @@ async def upload_profile(file: UploadFile = File(...)):
 
     if data.get("format") != "ECU_EMULATOR_PROFILE_V2" or "service01" not in data:
         raise HTTPException(status_code=400, detail="Поддерживается только формат ECU_EMULATOR_PROFILE_V2")
-
+    meta = data.setdefault("meta", {})
+    if user and user.get("sub"):
+        meta["author"] = user["sub"]
     meta = data.get("meta", {})
     make = str(meta.get("make", "custom")).lower().replace(" ", "_")
     model = str(meta.get("model", "profile")).lower().replace(" ", "_")
