@@ -3,7 +3,8 @@
   "meta": {
     "makeCode": 9,
     "model": "RioCat",
-    "uid": "10000004"
+    "uid": "10000004",
+    "author": "subdia"
   },
   "vin": "Z94CB41BAGR100004",
   "ecuName": "MEG17.9.12-CAT",
