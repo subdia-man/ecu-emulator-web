@@ -4,3 +4,5 @@
 data/users.db
 data/.auth_secret
 data/visitors.json
+*.exe
+1.txt
